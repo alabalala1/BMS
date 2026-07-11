@@ -1,4 +1,4 @@
-name: iOS Build
+name: Build iOS IPA
 
 on:
   push:
@@ -7,15 +7,14 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-ios:
-    name: Build iOS App
+  build:
     runs-on: macos-latest
-    
+
     steps:
-      - name: Checkout Repository
+      - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Set up Flutter
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
@@ -23,17 +22,15 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Build iOS (Unsigned)
-        run: flutter build ios --release --no-codesign
-
-      - name: Package to IPA
+      - name: Build iOS Unsigned and Package
         run: |
+          flutter build ios --release --no-codesign
           mkdir -p Payload
           mv build/ios/iphoneos/Runner.app Payload/
-          zip -r -y -q my_erp_app.ipa Payload
+          zip -r -y -q app.ipa Payload
 
-      - name: Upload Artifact
+      - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ios-ipa
-          path: my_erp_app.ipa
+          name: DebtTracker-iOS-App
+          path: app.ipa
