@@ -1,0 +1,195 @@
+import 'package:flutter/foundation.dart';
+import '../../../core/database/database_helper.dart';
+import '../models/quotation_model.dart';
+import 'package:uuid/uuid.dart';
+
+class QuotationsProvider with ChangeNotifier {
+  List<QuotationModel> _quotations = [];
+  bool _isLoading = false;
+
+  List<QuotationModel> get quotations => _quotations;
+  bool get isLoading => _isLoading;
+
+  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final Uuid _uuid = const Uuid();
+
+  Future<void> fetchQuotations() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final db = await _dbHelper.database;
+      final List<Map<String, dynamic>> maps = await db.rawQuery('''
+        SELECT q.*, 
+               COALESCE((SELECT SUM(qi.qty * qi.unit_price) FROM quote_items qi WHERE qi.quote_id = q.id), 0) as calculated_total
+        FROM quotes q
+        ORDER BY q.created_at DESC
+      ''');
+
+      _quotations = List.generate(maps.length, (i) {
+        return QuotationModel.fromMap(maps[i]);
+      });
+    } catch (e) {
+      debugPrint('Error fetching quotations: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> addQuotation(String projectId, double totalAmount, double discount, String status, String? notes, List<QuotationItemModel> items) async {
+    final quotation = QuotationModel(
+      id: _uuid.v4(),
+      projectId: projectId,
+      discount: discount,
+      status: status,
+      notes: notes,
+      createdAt: DateTime.now().toIso8601String(),
+      updatedAt: DateTime.now().toIso8601String(),
+      calculatedTotal: totalAmount,
+    );
+
+    try {
+      final db = await _dbHelper.database;
+      
+      // Use transaction for adding quotation and its items
+      await db.transaction((txn) async {
+        await txn.insert('quotes', quotation.toMap());
+        
+        for (var item in items) {
+          final itemModel = QuotationItemModel(
+            id: _uuid.v4(),
+            quoteId: quotation.id,
+            customName: item.itemName, // The getter `itemName` falls back to `customName`
+            qty: item.qty,
+            unitCost: item.unitCost,
+            unitPrice: item.unitPrice,
+            updatedAt: DateTime.now().toIso8601String(),
+          );
+          await txn.insert('quote_items', itemModel.toMap());
+        }
+      });
+      
+      _quotations.insert(0, quotation);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error adding quotation: $e');
+    }
+  }
+
+  Future<void> updateQuotation(String quotationId, String projectId, double totalAmount, double discount, String status, String? notes, List<QuotationItemModel> items) async {
+    try {
+      final db = await _dbHelper.database;
+      
+      final updatedAt = DateTime.now().toIso8601String();
+      
+      await db.transaction((txn) async {
+        await txn.update(
+          'quotes',
+          {
+            'project_id': projectId,
+            'discount': discount,
+            'status': status,
+            'notes': notes,
+            'sync_status': 'pending_update',
+            'updated_at': updatedAt,
+          },
+          where: 'id = ?',
+          whereArgs: [quotationId],
+        );
+        
+        // Delete old items
+        await txn.delete('quote_items', where: 'quote_id = ?', whereArgs: [quotationId]);
+        
+        // Insert new items
+        for (var item in items) {
+          final itemModel = QuotationItemModel(
+            id: _uuid.v4(),
+            quoteId: quotationId,
+            customName: item.itemName, 
+            qty: item.qty,
+            unitCost: item.unitCost,
+            unitPrice: item.unitPrice,
+            updatedAt: updatedAt,
+          );
+          await txn.insert('quote_items', itemModel.toMap());
+        }
+      });
+      
+      final index = _quotations.indexWhere((q) => q.id == quotationId);
+      if (index != -1) {
+        final old = _quotations[index];
+        _quotations[index] = QuotationModel(
+          id: old.id,
+          projectId: projectId,
+          discount: discount,
+          status: status,
+          notes: notes,
+          syncStatus: 'pending_update',
+          createdAt: old.createdAt,
+          updatedAt: updatedAt,
+          calculatedTotal: totalAmount,
+        );
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Error updating quotation: $e');
+    }
+  }
+
+  Future<void> updateQuotationStatus(String quotationId, String newStatus) async {
+    try {
+      final db = await _dbHelper.database;
+      await db.update(
+        'quotes',
+        {'status': newStatus, 'sync_status': 'pending_update', 'updated_at': DateTime.now().toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [quotationId],
+      );
+      
+      final index = _quotations.indexWhere((q) => q.id == quotationId);
+      if (index != -1) {
+        final old = _quotations[index];
+        _quotations[index] = QuotationModel(
+          id: old.id,
+          projectId: old.projectId,
+          discount: old.discount,
+          status: newStatus,
+          notes: old.notes,
+          syncStatus: 'pending_update',
+          createdAt: old.createdAt,
+          updatedAt: DateTime.now().toIso8601String(),
+          calculatedTotal: old.calculatedTotal,
+        );
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Error updating quotation status: $e');
+    }
+  }
+
+  Future<void> deleteQuotation(String quotationId) async {
+    try {
+      final db = await _dbHelper.database;
+      await db.transaction((txn) async {
+        await txn.delete('quote_items', where: 'quote_id = ?', whereArgs: [quotationId]);
+        await txn.delete('quotes', where: 'id = ?', whereArgs: [quotationId]);
+      });
+      _quotations.removeWhere((q) => q.id == quotationId);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error deleting quotation: $e');
+    }
+  }
+
+  Future<List<QuotationItemModel>> getQuotationItems(String quotationId) async {
+    try {
+      final db = await _dbHelper.database;
+      final maps = await db.query('quote_items', where: 'quote_id = ?', whereArgs: [quotationId]);
+      return List.generate(maps.length, (i) => QuotationItemModel.fromMap(maps[i]));
+    } catch (e) {
+      debugPrint('Error fetching quotation items: $e');
+      return [];
+    }
+  }
+}
