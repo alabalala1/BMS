@@ -23,7 +23,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 3,
+      version: 5,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -332,6 +332,27 @@ class DatabaseHelper {
         updated_at $textType DEFAULT CURRENT_TIMESTAMP
       )
     ''');
+
+    // Network Devices
+    await db.execute('''
+      CREATE TABLE network_devices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        projectId TEXT NOT NULL,
+        ipAddress TEXT NOT NULL,
+        macAddress TEXT,
+        name TEXT,
+        make TEXT,
+        model TEXT,
+        hostname TEXT,
+        type TEXT,
+        state TEXT,
+        firstSeen TEXT,
+        physicalLocation TEXT,
+        username TEXT,
+        password TEXT,
+        FOREIGN KEY (projectId) REFERENCES projects(id) ON DELETE CASCADE
+      )
+    ''');
   }
 
   Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
@@ -359,6 +380,31 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE projects ADD COLUMN timeline_end_date TEXT');
       await db.execute('ALTER TABLE projects ADD COLUMN timeline_type TEXT');
       await db.execute('ALTER TABLE projects ADD COLUMN excluded_days TEXT');
+    }
+    if (oldVersion < 4) {
+      // Add network_devices table
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS network_devices (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          projectId TEXT NOT NULL,
+          ipAddress TEXT NOT NULL,
+          macAddress TEXT,
+          name TEXT,
+          make TEXT,
+          model TEXT,
+          hostname TEXT,
+          type TEXT,
+          state TEXT,
+          firstSeen TEXT,
+          FOREIGN KEY (projectId) REFERENCES projects(id) ON DELETE CASCADE
+        )
+      ''');
+    }
+    if (oldVersion < 5) {
+      // Add V2 fields to network_devices
+      await db.execute('ALTER TABLE network_devices ADD COLUMN physicalLocation TEXT');
+      await db.execute('ALTER TABLE network_devices ADD COLUMN username TEXT');
+      await db.execute('ALTER TABLE network_devices ADD COLUMN password TEXT');
     }
   }
 
@@ -522,5 +568,38 @@ class DatabaseHelper {
       debugPrint('Import error: $e');
       return false;
     }
+  }
+  // --- Network Devices ---
+  Future<int> insertNetworkDevice(Map<String, dynamic> deviceMap) async {
+    final db = await database;
+    return await db.insert('network_devices', deviceMap);
+  }
+
+  Future<List<Map<String, dynamic>>> getNetworkDevicesByProject(String projectId) async {
+    final db = await database;
+    return await db.query(
+      'network_devices',
+      where: 'projectId = ?',
+      whereArgs: [projectId],
+    );
+  }
+
+  Future<int> updateNetworkDevice(Map<String, dynamic> deviceMap) async {
+    final db = await database;
+    return await db.update(
+      'network_devices',
+      deviceMap,
+      where: 'id = ?',
+      whereArgs: [deviceMap['id']],
+    );
+  }
+
+  Future<int> deleteNetworkDevice(int id) async {
+    final db = await database;
+    return await db.delete(
+      'network_devices',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 }

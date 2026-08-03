@@ -254,7 +254,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     title: Text('$overdueInvoices فواتير غير مدفوعة متأخرة', style: const TextStyle(fontWeight: FontWeight.bold)),
                     trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                     onTap: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (context) => const InvoicesScreen()));
+                      Navigator.push(context, MaterialPageRoute(builder: (context) => const InvoicesScreen(filterUnpaid: true)));
                     },
                   ),
                 )
@@ -272,6 +272,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     leading: const Icon(Icons.monetization_on, color: Colors.orange),
                     title: Text('يوجد سلف متبقية مسجلة بقيمة ${totalLoans.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                     trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    onTap: () {
+                      _showRepayFundDialog(context);
+                    },
                   ),
                 )
               );
@@ -384,6 +387,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             );
           },
+        );
+      },
+    );
+  }
+
+  void _showRepayFundDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return const AlertDialog(
+          title: Text('سداد السلف غير متوفر هنا', style: TextStyle(fontWeight: FontWeight.bold)),
+          content: Text('الرجاء التوجه لمساحة عمل المشروع لسداد السلف الخاصة به بشكل دقيق، حيث يرتبط السداد برقم السلفة الخاصة بالمشروع.'),
         );
       },
     );

@@ -111,4 +111,48 @@ class ProjectFundsProvider with ChangeNotifier {
       return 0.0;
     }
   }
+
+  Future<void> repayFund(String fundId, double amount, String repaidFrom, String? notes) async {
+    try {
+      final db = await _dbHelper.database;
+      final repayment = {
+        'id': _uuid.v4(),
+        'fund_id': fundId,
+        'amount': amount,
+        'repaid_from': repaidFrom,
+        'notes': notes,
+        'created_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+      await db.insert('fund_repayments', repayment);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error repaying fund: $e');
+      rethrow;
+    }
+  }
+
+  Future<double> getProjectRepayments(String projectId) async {
+    try {
+      final db = await _dbHelper.database;
+      final funds = await db.query(
+        'project_funds',
+        where: 'project_id = ? AND fund_type = ?',
+        whereArgs: [projectId, 'external_loan'],
+      );
+      
+      double totalRepayments = 0.0;
+      for (var f in funds) {
+        final fundId = f['id'];
+        final repayments = await db.query('fund_repayments', where: 'fund_id = ?', whereArgs: [fundId]);
+        for (var r in repayments) {
+          totalRepayments += (r['amount'] as num).toDouble();
+        }
+      }
+      return totalRepayments;
+    } catch (e) {
+      debugPrint('Error getting project repayments: $e');
+      return 0.0;
+    }
+  }
 }

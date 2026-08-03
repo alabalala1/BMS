@@ -422,32 +422,65 @@ class _QuotationDetailsScreenState extends State<QuotationDetailsScreen> {
           color: Colors.white,
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -5))],
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => CreateQuotationScreen(
-                        existingQuotation: quotation,
-                        existingItems: _items,
-                      ),
+            // الصف الأول: تعديل + نسخ العرض
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => CreateQuotationScreen(
+                            existingQuotation: quotation,
+                            existingItems: _items,
+                          ),
+                        ),
+                      ).then((_) {
+                        _loadData();
+                      });
+                    },
+                    icon: const Icon(Icons.edit),
+                    label: const Text('تعديل'),
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => CreateQuotationScreen(
+                            existingQuotation: quotation,
+                            existingItems: _items,
+                            cloneAsNew: true,
+                          ),
+                        ),
+                      ).then((_) {
+                        setState(() {});
+                      });
+                    },
+                    icon: const Icon(Icons.content_copy),
+                    label: const Text('نسخ العرض'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      side: const BorderSide(color: Colors.orange),
+                      foregroundColor: Colors.orange,
                     ),
-                  ).then((_) {
-                    // Refresh if needed, but provider already updates
-                    setState(() {});
-                  });
-                },
-                icon: const Icon(Icons.edit),
-                label: const Text('تعديل'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-              ),
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: 10),
+            // الصف الثاني: تحويل لفاتورة / طباعة
             if (canConvert) ...[
-              const SizedBox(width: 16),
-              Expanded(
+              SizedBox(
+                width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () => _convertToInvoice(quotation),
                   icon: const Icon(Icons.receipt_long),
@@ -460,23 +493,23 @@ class _QuotationDetailsScreenState extends State<QuotationDetailsScreen> {
                 ),
               ),
             ] else ...[
-               const SizedBox(width: 16),
-               Expanded(
-                 child: ElevatedButton.icon(
-                   onPressed: () {
-                     setState(() {
-                       _isDocumentMode = true;
-                     });
-                   },
-                   icon: const Icon(Icons.print),
-                   label: const Text('طباعة العرض'),
-                   style: ElevatedButton.styleFrom(
-                     backgroundColor: Colors.green,
-                     foregroundColor: Colors.white,
-                     padding: const EdgeInsets.symmetric(vertical: 16),
-                   ),
-                 ),
-               ),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _isDocumentMode = true;
+                    });
+                  },
+                  icon: const Icon(Icons.print),
+                  label: const Text('طباعة العرض'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
             ]
           ],
         ),

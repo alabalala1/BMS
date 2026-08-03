@@ -13,6 +13,8 @@ import '../../../core/database/database_helper.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import '../../../services/http_server/http_server_provider.dart';
+import '../../../services/google_drive/backup_provider.dart';
+import '../../../services/google_drive/google_drive_service.dart';
 import '../../clients/providers/clients_provider.dart';
 import '../../projects/providers/projects_provider.dart';
 import '../../invoices/providers/invoices_provider.dart';
@@ -62,6 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   final _logoSizeCtrl = TextEditingController();
   final _headerRightCtrl = TextEditingController();
   final _headerLeftCtrl = TextEditingController();
+  final _maxItemsPerPageCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -98,6 +101,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
     _logoSizeCtrl.text = provider.getSetting('logo_size', '180');
     _headerRightCtrl.text = provider.getSetting('header_right', 'مستشارك التقني\nعدن المنصورة عمارة شقوق\nهاتف : 781492753');
     _headerLeftCtrl.text = provider.getSetting('header_left', 'Technical advisor\nAden Mansura -Shigog Building\nPhone :781492753');
+    _maxItemsPerPageCtrl.text = provider.getSetting('max_items_per_page', '14');
     final savedPath = provider.getSetting('logo_path', '');
     if (savedPath.isNotEmpty) {
       _logoPath = savedPath;
@@ -136,6 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       'logo_size': _logoSizeCtrl.text.trim(),
       'header_right': _headerRightCtrl.text.trim(),
       'header_left': _headerLeftCtrl.text.trim(),
+      'max_items_per_page': _maxItemsPerPageCtrl.text.trim(),
       if (_logoPath != null) 'logo_path': _logoPath!,
     };
 
@@ -245,22 +250,44 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           _buildSectionHeader('المظهر والثيمات'),
           Consumer<ThemeProvider>(
             builder: (context, themeProv, child) {
-              return DropdownButtonFormField<AppTheme>(
-                initialValue: themeProv.currentTheme,
-                decoration: InputDecoration(
-                  labelText: 'ثيم التطبيق',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                items: const [
-                  DropdownMenuItem(value: AppTheme.defaultTheme, child: Text('الافتراضي (الرسمي)')),
-                  DropdownMenuItem(value: AppTheme.youthTheme, child: Text('الشبابي (حاوي)')),
-                  DropdownMenuItem(value: AppTheme.feminineTheme, child: Text('النسائي (أنيق)')),
+              return Column(
+                children: [
+                  DropdownButtonFormField<AppTheme>(
+                    initialValue: themeProv.currentTheme,
+                    decoration: InputDecoration(
+                      labelText: 'لون الثيم (Theme Color)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: AppTheme.defaultTheme, child: Text('أزرق احترافي')),
+                      DropdownMenuItem(value: AppTheme.youthTheme, child: Text('برتقالي شبابي')),
+                      DropdownMenuItem(value: AppTheme.feminineTheme, child: Text('وردي أنيق')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        themeProv.setAppTheme(val);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<DesignStyle>(
+                    initialValue: themeProv.currentStyle,
+                    decoration: InputDecoration(
+                      labelText: 'نمط التصميم (Design Style)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: DesignStyle.material, child: Text('Material Design (الافتراضي)')),
+                      DropdownMenuItem(value: DesignStyle.cupertino, child: Text('Cupertino (نمط iOS)')),
+                      DropdownMenuItem(value: DesignStyle.neumorphism, child: Text('Neumorphism (بارز)')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        themeProv.setDesignStyle(val);
+                      }
+                    },
+                  ),
                 ],
-                onChanged: (val) {
-                  if (val != null) {
-                    themeProv.setAppTheme(val);
-                  }
-                },
               );
             },
           ),
@@ -455,6 +482,13 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           _buildTextField('الترويسة اليسرى (إنجليزي)', _headerLeftCtrl, maxLines: 3),
           const SizedBox(height: 16),
           _buildTextField('حجم الشعار في المطبوعات (بكسل)', _logoSizeCtrl, keyboardType: TextInputType.number, hintText: 'مثال: 180'),
+          const SizedBox(height: 16),
+          _buildTextField(
+            'أقصى عدد بنود في الصفحة (عروض/فواتير)',
+            _maxItemsPerPageCtrl,
+            keyboardType: TextInputType.number,
+            hintText: 'مثال: 14 (يُقسّم ما زاد على صفحات تالية)',
+          ),
           const SizedBox(height: 32),
           _buildSectionHeader('التوقيع الإلكتروني'),
           Center(
@@ -755,6 +789,311 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
     }
   }
 
+  // ====================== Google Drive backup UI ==========================
+
+  Widget _buildGoogleDriveCard(BackupProvider backup) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.cloud_upload, color: Colors.green),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    backup.isSignedIn
+                        ? 'متصل بحساب: ${backup.userEmail ?? ""}'
+                        : 'غير متصل بحساب Google',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (!backup.isSignedIn)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: backup.isBusy ? null : () => backup.signIn(),
+                  icon: const Icon(Icons.login),
+                  label: const Text('تسجيل الدخول بحساب Google'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.all(14),
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              )
+            else ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: backup.isBusy
+                      ? null
+                      : () async {
+                          final ok = await backup.uploadBackup();
+                          if (!mounted) return;
+                          _showSnack(
+                            ok ? 'تم رفع النسخة الاحتياطية بنجاح' : (backup.error ?? 'فشل الرفع'),
+                            ok ? Colors.green : Colors.red,
+                          );
+                        },
+                  icon: backup.isBusy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.backup),
+                  label: const Text('نسخ احتياطي إلى Google Drive'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.all(14),
+                    backgroundColor: Colors.blue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: backup.isBusy
+                      ? null
+                      : () => _showRestoreSheet(backup),
+                  icon: const Icon(Icons.cloud_download),
+                  label: const Text('استعادة من Google Drive'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.all(14),
+                    foregroundColor: Colors.blue,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: backup.isBusy ? null : () => backup.signOut(),
+                icon: const Icon(Icons.logout, size: 18),
+                label: const Text('تسجيل الخروج'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showRestoreSheet(BackupProvider backup) async {
+    // Fetch the latest list before showing the sheet.
+    await backup.refreshBackups();
+    if (!mounted) return;
+
+    if (backup.error != null) {
+      _showSnack(backup.error!, Colors.red);
+      return;
+    }
+
+    if (backup.backups.isEmpty) {
+      _showSnack('لا توجد نسخ احتياطية في Google Drive', Colors.orange);
+      return;
+    }
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetCtx) => Consumer<BackupProvider>(
+        builder: (ctx, prov, _) {
+          return SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'النسخ الاحتياطية المتاحة',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const Divider(height: 1),
+                if (prov.isBusy)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator(),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(ctx).size.height * 0.6,
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: prov.backups.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final f = prov.backups[i];
+                        return ListTile(
+                          leading: const Icon(Icons.storage, color: Colors.blue),
+                          title: Text(f.name, textDirection: TextDirection.ltr),
+                          subtitle: Text(
+                            _formatBackupDate(f.modifiedTime),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (prov.isBusy)
+                                const Padding(
+                                  padding: EdgeInsets.only(right: 8),
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  ),
+                                ),
+                              IconButton(
+                                tooltip: 'استعادة',
+                                icon: const Icon(Icons.restore, color: Colors.green),
+                                onPressed: prov.isBusy
+                                    ? null
+                                    : () => _confirmRestore(ctx, prov, f),
+                              ),
+                              IconButton(
+                                tooltip: 'حذف',
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.red),
+                                onPressed: prov.isBusy
+                                    ? null
+                                    : () => _confirmDelete(ctx, prov, f),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  String _formatBackupDate(DateTime? dt) {
+    if (dt == null) return '';
+    final d = dt.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  void _confirmRestore(
+    BuildContext sheetCtx,
+    BackupProvider prov,
+    DriveBackupFile file,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: sheetCtx,
+      builder: (ctx) => AlertDialog(
+        title: const Text('استعادة النسخة الاحتياطية',
+            style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Text(
+            'سيتم استبدال جميع البيانات الحالية بالنسخة:\n${file.name}\nهل أنت متأكد؟'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('استعادة'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final ok = await prov.downloadAndRestore(file);
+    if (!sheetCtx.mounted) return;
+
+    if (ok) {
+      Navigator.pop(sheetCtx); // close the sheet
+      showDialog(
+        context: sheetCtx,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Text('نجاح', style: TextStyle(color: Colors.green)),
+          content: const Text(
+              'تم استعادة النسخة الاحتياطية بنجاح. يرجى إعادة تشغيل التطبيق لتطبيق التغييرات.'),
+          actions: [
+            ElevatedButton(
+              onPressed: () =>
+                  Navigator.of(context).pushNamedAndRemoveUntil(
+                      '/', (route) => false),
+              child: const Text('موافق'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      _showSnack(prov.error ?? 'فشل الاستعادة', Colors.red);
+    }
+  }
+
+  void _confirmDelete(
+    BuildContext sheetCtx,
+    BackupProvider prov,
+    DriveBackupFile file,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: sheetCtx,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف النسخة الاحتياطية'),
+        content: Text('سيتم حذف ${file.name} نهائياً من Google Drive. متابعة؟'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final ok = await prov.deleteBackup(file);
+    if (!sheetCtx.mounted) return;
+    _showSnack(
+      ok ? 'تم حذف النسخة' : (prov.error ?? 'فشل الحذف'),
+      ok ? Colors.green : Colors.red,
+    );
+  }
+
+  void _showSnack(String msg, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: color),
+    );
+  }
+
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16.0),
@@ -781,11 +1120,25 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   }
 
   Widget _buildNetworkTab() {
-    return Consumer<HttpServerProvider>(
-      builder: (context, serverProvider, child) {
+    return Consumer2<HttpServerProvider, BackupProvider>(
+      builder: (context, serverProvider, backupProvider, child) {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // --- Google Drive backup section ---
+            _buildSectionHeader('النسخ الاحتياطي على Google Drive'),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+              child: Text(
+                'يمكنك حفظ نسخة احتياطية من بياناتك في حساب Google Drive الخاص بك واستعادتها على أي جهاز. يتم تخزين النسخ في مجلد خاص بالتطبيق لا يمكن الوصول إليه إلا من خلال حسابك.',
+                style: TextStyle(color: Colors.grey, height: 1.5),
+              ),
+            ),
+            const SizedBox(height: 16),
+            _buildGoogleDriveCard(backupProvider),
+            const SizedBox(height: 32),
+
+            // --- Local network sharing section ---
             _buildSectionHeader('المشاركة عبر الشبكة المحلية (Web UI)'),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
@@ -837,33 +1190,6 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     activeThumbColor: Colors.blue,
                     onChanged: (bool value) {
                       serverProvider.setWakelock(value);
-                    },
-                  ),
-                  const Divider(height: 1),
-                  SwitchListTile(
-                    title: const Text('السماح بالعمل في الخلفية (Background Service)'),
-                    subtitle: const Text('يبقي السيرفر قيد التشغيل حتى لو أغلقت الشاشة (مدعوم في أندرويد)'),
-                    value: serverProvider.isBackgroundServiceEnabled,
-                    activeThumbColor: Colors.purple,
-                    onChanged: (bool value) async {
-                      bool wasRunning = serverProvider.isServerRunning;
-                      final clientsProv = Provider.of<ClientsProvider>(context, listen: false);
-                      final projectsProv = Provider.of<ProjectsProvider>(context, listen: false);
-                      final invoicesProv = Provider.of<InvoicesProvider>(context, listen: false);
-                      final quotationsProv = Provider.of<QuotationsProvider>(context, listen: false);
-                      final treasuryProv = Provider.of<TreasuryProvider>(context, listen: false);
-                      final catalogProv = Provider.of<CatalogProvider>(context, listen: false);
-                      final memosProv = Provider.of<MemosProvider>(context, listen: false);
-                      
-                      if (wasRunning) await serverProvider.stopServer();
-                      
-                      await serverProvider.setBackgroundService(value);
-                      
-                      if (wasRunning) {
-                        await serverProvider.startServer(
-                          clientsProv, projectsProv, invoicesProv, quotationsProv, treasuryProv, catalogProv, memosProv
-                        );
-                      }
                     },
                   ),
                 ],

@@ -107,8 +107,22 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       elevation: 2,
       margin: const EdgeInsets.only(bottom: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => ProjectWorkspaceScreen(
+                projectId: project.id,
+                projectName: project.name,
+                clientName: clientName,
+              ),
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -171,33 +185,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                         color: Colors.red)),
               ],
             ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => ProjectWorkspaceScreen(
-                        projectId: project.id,
-                        projectName: project.name,
-                        clientName: clientName,
-                      ),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  backgroundColor: Colors.blue.shade50,
-                  foregroundColor: Colors.blue,
-                  elevation: 0,
-                ),
-                child: const Text('فتح مساحة العمل'),
-              ),
-            ),
           ],
+        ),
         ),
       ),
     );

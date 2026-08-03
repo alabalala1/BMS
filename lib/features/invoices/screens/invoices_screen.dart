@@ -9,7 +9,8 @@ import '../../projects/providers/projects_provider.dart';
 import '../../clients/providers/clients_provider.dart';
 
 class InvoicesScreen extends StatefulWidget {
-  const InvoicesScreen({super.key});
+  final bool filterUnpaid;
+  const InvoicesScreen({super.key, this.filterUnpaid = false});
 
   @override
   State<InvoicesScreen> createState() => _InvoicesScreenState();
@@ -63,15 +64,20 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 
-                if (provider.invoices.isEmpty) {
+                var invoicesList = provider.invoices;
+                if (widget.filterUnpaid) {
+                  invoicesList = invoicesList.where((inv) => inv.status != 'paid').toList();
+                }
+
+                if (invoicesList.isEmpty) {
                   return const Center(child: Text('لا توجد فواتير بعد'));
                 }
 
                 return ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  itemCount: provider.invoices.length,
+                  itemCount: invoicesList.length,
                   itemBuilder: (context, index) {
-                    final invoice = provider.invoices[index];
+                    final invoice = invoicesList[index];
                     return _buildInvoiceCard(context, invoice);
                   },
                 );

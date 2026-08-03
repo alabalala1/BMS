@@ -1,0 +1,388 @@
+{
+    "devices": [
+        {
+            "address": "192.168.1.1",
+            "type": "Router",
+            "state": "UP",
+            "firstseen": "7\/16\/26 7:39 PM"
+        },
+        {
+            "address": "192.168.1.55",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "7\/16\/26 7:39 PM"
+        },
+        {
+            "address": "192.168.1.70",
+            "type": "Generic",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.1.74",
+            "type": "Generic",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.1.102",
+            "name": "LGwebOSTV",
+            "make": "LG",
+            "model": "TV",
+            "type": "Television",
+            "state": "UP",
+            "firstseen": "7\/16\/26 7:40 PM"
+        },
+        {
+            "address": "192.168.1.104",
+            "name": "iPhone-salh",
+            "make": "Apple",
+            "model": "iPhone",
+            "type": "Mobile",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.1.107",
+            "hardware_address": "40:A3:CC:40:82:60",
+            "name": "DESKTOP-6MVCUNU",
+            "make": "Lenovo",
+            "model": "ThinkPad X1 Carbon 5th Gen",
+            "type": "Laptop",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.1.108",
+            "type": "Generic",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.1.114",
+            "type": "Generic",
+            "state": "UP",
+            "firstseen": "7\/16\/26 7:40 PM"
+        },
+        {
+            "address": "192.168.1.139",
+            "hardware_address": "58:A0:23:FD:1E:20",
+            "name": "DESKTOP-7TIO5EJ",
+            "make": "Lenovo",
+            "model": "ThinkPad T480s",
+            "type": "Laptop",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.1.166",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "7\/16\/26 7:39 PM"
+        },
+        {
+            "address": "192.168.1.168",
+            "type": "Generic",
+            "state": "UP",
+            "firstseen": "7\/16\/26 7:39 PM"
+        },
+        {
+            "address": "192.168.1.174",
+            "type": "Generic",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.1.200",
+            "name": "Samsung Galaxy S22 Ultra",
+            "type": "Mobile",
+            "state": "DOWN",
+            "firstseen": "7\/16\/26 7:39 PM"
+        },
+        {
+            "address": "192.168.1.201",
+            "name": "Samsung Galaxy S22 Ultra",
+            "make": "Samsung",
+            "model": "Galaxy S22 Ultra",
+            "type": "Mobile",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.1.205",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "7\/16\/26 7:40 PM"
+        },
+        {
+            "address": "192.168.1.206",
+            "name": "iPad",
+            "make": "Apple",
+            "model": "iPad",
+            "type": "Tablet",
+            "state": "DOWN",
+            "firstseen": "7\/16\/26 7:39 PM"
+        },
+        {
+            "address": "192.168.1.244",
+            "type": "Generic",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.1.247",
+            "type": "Generic",
+            "state": "UP",
+            "firstseen": "7\/16\/26 7:39 PM"
+        },
+        {
+            "address": "192.168.1.253",
+            "type": "Generic",
+            "state": "UP",
+            "firstseen": "7\/25\/26 9:00 PM"
+        },
+        {
+            "address": "192.168.8.1",
+            "hardware_address": "90:94:97:E1:BF:7C",
+            "name": "homerouter",
+            "make": "Huawei",
+            "model": "WiFi Router",
+            "hostname": "homerouter.cpe",
+            "type": "Router",
+            "state": "DOWN",
+            "firstseen": "12\/27\/23 3:28 PM"
+        },
+        {
+            "address": "192.168.8.10",
+            "hardware_address": "00:E0:4C:E8:01:C2",
+            "make": "D-Link",
+            "model": "DIR-650IN",
+            "type": "Wi-Fi",
+            "state": "DOWN",
+            "firstseen": "12\/27\/23 3:28 PM"
+        },
+        {
+            "address": "192.168.8.24",
+            "name": "Samsung Galaxy S22 Ultra",
+            "type": "Mobile",
+            "state": "DOWN",
+            "firstseen": "1\/7\/25 11:27 AM"
+        },
+        {
+            "address": "192.168.8.110",
+            "name": "M2004J19C-Redmi9",
+            "make": "Xiaomi",
+            "model": "Redmi 9",
+            "hostname": "M2004J19C-Redmi9",
+            "type": "Mobile",
+            "state": "DOWN",
+            "firstseen": "1\/7\/25 11:27 AM"
+        },
+        {
+            "address": "192.168.8.118",
+            "hardware_address": "D4:54:8B:1C:DD:F1",
+            "name": "Omar",
+            "make": "Dell",
+            "model": "G15 5515 Ryzen Edition",
+            "type": "Laptop",
+            "state": "DOWN",
+            "firstseen": "12\/27\/23 3:28 PM"
+        },
+        {
+            "address": "192.168.8.121",
+            "hardware_address": "FA:FC:E0:E4:CE:E4",
+            "name": "iPhone-Omar",
+            "make": "Apple",
+            "model": "iPhone",
+            "hostname": "iPhone-Omar",
+            "type": "Mobile",
+            "state": "DOWN",
+            "firstseen": "12\/27\/23 3:28 PM"
+        },
+        {
+            "address": "192.168.8.144",
+            "hardware_address": "CA:4D:21:B1:45:08",
+            "name": "CA-4D-21-B1-45-08",
+            "hostname": "CA-4D-21-B1-45-08",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "2\/4\/24 11:03 PM"
+        },
+        {
+            "address": "192.168.8.147",
+            "hardware_address": "90:9A:4A:3D:0A:A4",
+            "make": "TP-Link",
+            "type": "Network Appliance",
+            "state": "DOWN",
+            "firstseen": "2\/4\/24 11:03 PM"
+        },
+        {
+            "address": "192.168.8.152",
+            "hardware_address": "18:87:40:87:77:41",
+            "name": "RedmiNote8Pro-RedmiN",
+            "make": "Xiaomi",
+            "model": "Redmi Note 8 Pro",
+            "hostname": "RedmiNote8Pro-RedmiN",
+            "type": "Mobile",
+            "state": "DOWN",
+            "firstseen": "2\/4\/24 11:03 PM"
+        },
+        {
+            "address": "192.168.8.167",
+            "hardware_address": "BE:38:5F:18:AC:FE",
+            "name": "Redmi-Note-11-4G",
+            "make": "Xiaomi",
+            "model": "Redmi Note 11",
+            "hostname": "Redmi-Note-11-4G",
+            "type": "Mobile",
+            "state": "DOWN",
+            "firstseen": "12\/27\/23 3:28 PM"
+        },
+        {
+            "address": "192.168.8.169",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "1\/7\/25 11:27 AM"
+        },
+        {
+            "address": "192.168.8.184",
+            "hardware_address": "18:94:C6:70:9B:93",
+            "name": "18-94-C6-70-9B-93",
+            "make": "LT",
+            "model": "LT_C3500",
+            "hostname": "18-94-C6-70-9B-93",
+            "type": "Mobile",
+            "state": "DOWN",
+            "firstseen": "12\/27\/23 3:28 PM"
+        },
+        {
+            "address": "192.168.8.192",
+            "hardware_address": "42:CE:C2:70:7C:24",
+            "name": "42-CE-C2-70-7C-24",
+            "hostname": "42-CE-C2-70-7C-24",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "2\/4\/24 11:03 PM"
+        },
+        {
+            "address": "192.168.8.193",
+            "name": "WPS Access Point",
+            "make": "TP-Link",
+            "model": "450Mbps Wireless N Access Point",
+            "hostname": "TL-WA901N",
+            "type": "Wi-Fi",
+            "state": "DOWN",
+            "firstseen": "1\/7\/25 11:27 AM"
+        },
+        {
+            "address": "192.168.8.200",
+            "hardware_address": "96:F4:4E:7D:4E:37",
+            "name": "96-F4-4E-7D-4E-37",
+            "hostname": "96-F4-4E-7D-4E-37",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "2\/4\/24 11:03 PM"
+        },
+        {
+            "address": "192.168.8.252",
+            "hardware_address": "AC:CB:51:FA:84:B0",
+            "make": "Hikvision",
+            "model": "DS-7208HUHI-K1",
+            "type": "NAS",
+            "state": "DOWN",
+            "firstseen": "12\/27\/23 3:28 PM"
+        },
+        {
+            "address": "192.168.10.1",
+            "type": "Router",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.10",
+            "name": "DS-2CD2387G2P-LSU-SL20221223AAWRL09752697",
+            "make": "Hikvision",
+            "model": "DS-2CD2387G2P-LSU\/SL",
+            "type": "IP Camera",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.11",
+            "name": "DS-2CD2T83G2-4I20221209AAWRL05396445",
+            "make": "Hikvision",
+            "type": "IP Camera",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.12",
+            "name": "DS-2CD2T83G2-4I20221209AAWRL05396587",
+            "make": "Hikvision",
+            "type": "IP Camera",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.13",
+            "name": "DS-2CD2T83G2-4I20221209AAWRL05396394",
+            "make": "Hikvision",
+            "type": "IP Camera",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.14",
+            "name": "DS-2CD2T83G2-4I20221209AAWRL05396478",
+            "make": "Hikvision",
+            "type": "IP Camera",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.15",
+            "name": "DS-2CD2T83G2-4I20221209AAWRL05396477",
+            "make": "Hikvision",
+            "type": "IP Camera",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.16",
+            "name": "DS-2CD2T66G2-4I20231025AAWRAK4325416",
+            "make": "Hikvision",
+            "type": "IP Camera",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.78",
+            "name": "Samsung Galaxy S22 Ultra",
+            "make": "Samsung",
+            "model": "Galaxy S22",
+            "hostname": "Ala-s-S22-Ultra",
+            "type": "Mobile",
+            "state": "DOWN",
+            "firstseen": "12\/27\/23 3:28 PM"
+        },
+        {
+            "address": "192.168.10.93",
+            "model": "SWTV-21AE",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.152",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        },
+        {
+            "address": "192.168.10.200",
+            "type": "Generic",
+            "state": "DOWN",
+            "firstseen": "12\/30\/24 7:36 AM"
+        }
+    ]
+}

@@ -16,6 +16,8 @@ import '../providers/project_purchases_provider.dart';
 import '../providers/project_expenses_provider.dart';
 import '../providers/project_documents_provider.dart';
 import 'create_document_screen.dart';
+import 'tabs/network_tab.dart';
+import 'create_project_screen.dart';
 
 class ProjectWorkspaceScreen extends StatefulWidget {
   final String projectId;
@@ -36,6 +38,7 @@ class ProjectWorkspaceScreen extends StatefulWidget {
 class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  double _totalRepayments = 0.0;
 
   String get currency => Provider.of<SettingsProvider>(context, listen: false)
       .getSetting('currency', 'USD');
@@ -43,14 +46,21 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 8, vsync: this);
+    _tabController = TabController(length: 9, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<ProjectsProvider>(context, listen: false).fetchProjects();
       Provider.of<ClientsProvider>(context, listen: false).fetchClients();
       Provider.of<InvoicesProvider>(context, listen: false).fetchInvoices();
       Provider.of<QuotationsProvider>(context, listen: false).fetchQuotations();
-      Provider.of<ProjectFundsProvider>(context, listen: false)
-          .fetchFundsForProject(widget.projectId);
+      final fundsProv = Provider.of<ProjectFundsProvider>(context, listen: false);
+      fundsProv.fetchFundsForProject(widget.projectId).then((_) async {
+        final rep = await fundsProv.getProjectRepayments(widget.projectId);
+        if (mounted) {
+          setState(() {
+            _totalRepayments = rep;
+          });
+        }
+      });
       Provider.of<ProjectPurchasesProvider>(context, listen: false)
           .fetchProjectPurchases(widget.projectId);
       Provider.of<ProjectExpensesProvider>(context, listen: false)
@@ -77,7 +87,16 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
           IconButton(
             icon: const Icon(Icons.edit),
             tooltip: 'تعديل المشروع',
-            onPressed: () {},
+            onPressed: () {
+              final project = Provider.of<ProjectsProvider>(context, listen: false)
+                  .projects.firstWhere((p) => p.id == widget.projectId);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => CreateProjectScreen(existingProject: project),
+                ),
+              );
+            },
           )
         ],
       ),
@@ -100,6 +119,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                 Tab(text: 'العروض'),
                 Tab(text: 'الفواتير'),
                 Tab(text: 'الوثائق'),
+                Tab(text: 'الشبكة'),
               ],
             ),
             Expanded(
@@ -114,6 +134,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                   _buildQuotationsTab(),
                   _buildInvoicesTab(),
                   _buildDocumentsTab(),
+                  NetworkTab(projectId: widget.projectId),
                 ],
               ),
             ),
@@ -272,7 +293,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
 
         final externalLoans = fundsProv.funds
             .where((f) => f.fundType == 'external_loan')
-            .fold(0.0, (sum, item) => sum + item.amount);
+            .fold(0.0, (sum, item) => sum + item.amount) - _totalRepayments;
 
         final netProfit = totalInvoicesAmount - totalCosts;
         final profitMargin = totalInvoicesAmount > 0
@@ -318,7 +339,12 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                 color: isDark
                     ? Colors.orange.shade900.withValues(alpha: 0.3)
                     : Colors.orange.shade50,
-                child: ListTile(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    _showRepayProjectLoanDialog(context, fundsProv);
+                  },
+                  child: ListTile(
                   leading:
                       const Icon(Icons.monetization_on, color: Colors.orange),
                   title: Text('سلف خارجية (التزامات)',
@@ -332,6 +358,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                           fontSize: 18,
                           color: Colors.orange)),
                 ),
+              ),
               ),
             ],
             const SizedBox(height: 16),
@@ -1380,6 +1407,75 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
       default:
         return status;
     }
+  }
+
+  void _showRepayProjectLoanDialog(BuildContext context, ProjectFundsProvider fundsProv) {
+    final externalLoans = fundsProv.funds.where((f) => f.fundType == 'external_loan').toList();
+    if (externalLoans.isEmpty) return;
+
+    final targetFund = externalLoans.first;
+    final amountController = TextEditingController();
+    String source = 'treasury';
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('سداد السلف', style: TextStyle(fontWeight: FontWeight.bold)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: amountController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'المبلغ المراد سداده'),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    initialValue: source,
+                    items: const [
+                      DropdownMenuItem(value: 'treasury', child: Text('من الخزينة')),
+                      DropdownMenuItem(value: 'external', child: Text('مصدر خارجي')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) setDialogState(() { source = val; });
+                    },
+                    decoration: const InputDecoration(labelText: 'مصدر السداد'),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final amount = double.tryParse(amountController.text) ?? 0.0;
+                    if (amount <= 0) return;
+                    
+                    final scaffoldMessenger = ScaffoldMessenger.of(context);
+                    
+                    await fundsProv.repayFund(targetFund.id, amount, source, 'سداد سلفة للمشروع');
+                    if (mounted) {
+                      final rep = await fundsProv.getProjectRepayments(widget.projectId);
+                      setState(() { _totalRepayments = rep; });
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    scaffoldMessenger.showSnackBar(
+                      const SnackBar(content: Text('تم تسجيل السداد بنجاح')),
+                    );
+                  },
+                  child: const Text('سداد'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 }
 

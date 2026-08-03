@@ -5,8 +5,12 @@ import '../../clients/providers/clients_provider.dart';
 import '../../clients/models/client_model.dart';
 import '../../clients/screens/add_client_screen.dart';
 
+import '../models/project_model.dart';
+
 class CreateProjectScreen extends StatefulWidget {
-  const CreateProjectScreen({super.key});
+  final ProjectModel? existingProject;
+
+  const CreateProjectScreen({super.key, this.existingProject});
 
   @override
   State<CreateProjectScreen> createState() => _CreateProjectScreenState();
@@ -23,8 +27,29 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.existingProject != null) {
+      _selectedClientId = widget.existingProject!.clientId;
+      _nameController.text = widget.existingProject!.name;
+      _notesController.text = widget.existingProject!.notes ?? '';
+    }
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<ClientsProvider>(context, listen: false).fetchClients();
+      Provider.of<ClientsProvider>(context, listen: false).fetchClients().then((_) {
+        if (!mounted) return;
+        if (widget.existingProject != null) {
+          final clientsProvider = Provider.of<ClientsProvider>(context, listen: false);
+          final client = clientsProvider.clients.cast<ClientModel?>().firstWhere(
+            (c) => c?.id == _selectedClientId,
+            orElse: () => null,
+          );
+          if (client != null) {
+            setState(() {
+              _clientNameController.text = client.name;
+              _autocompleteKey = UniqueKey();
+            });
+          }
+        }
+      });
     });
   }
 
@@ -59,15 +84,28 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
         return;
       }
 
-      Provider.of<ProjectsProvider>(context, listen: false).addProject(
-        clientId,
-        _nameController.text.trim(),
-        _notesController.text.trim(),
-      );
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم إنشاء المشروع بنجاح')),
-      );
+      final projectsProvider = Provider.of<ProjectsProvider>(context, listen: false);
+      if (widget.existingProject != null) {
+        await projectsProvider.updateProject(
+          widget.existingProject!.id,
+          clientId,
+          _nameController.text.trim(),
+          _notesController.text.trim(),
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم تعديل المشروع بنجاح')),
+        );
+      } else {
+        projectsProvider.addProject(
+          clientId,
+          _nameController.text.trim(),
+          _notesController.text.trim(),
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم إنشاء المشروع بنجاح')),
+        );
+      }
 
       Navigator.pop(context);
     }
@@ -77,7 +115,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إضافة مشروع جديد'),
+        title: Text(widget.existingProject != null ? 'تعديل المشروع' : 'إضافة مشروع جديد'),
         centerTitle: true,
       ),
       body: Consumer<ClientsProvider>(
@@ -214,7 +252,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('حفظ المشروع', style: TextStyle(fontSize: 18)),
+                    child: Text(widget.existingProject != null ? 'حفظ التعديلات' : 'حفظ المشروع', style: const TextStyle(fontSize: 18)),
                   ),
                 ],
               ),

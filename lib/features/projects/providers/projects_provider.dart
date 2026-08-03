@@ -52,6 +52,45 @@ class ProjectsProvider with ChangeNotifier {
     }
   }
 
+  Future<void> updateProject(String projectId, String clientId, String name, String? notes) async {
+    try {
+      final db = await _dbHelper.database;
+      await db.update(
+        'projects',
+        {
+          'client_id': clientId,
+          'name': name,
+          'notes': notes,
+          'sync_status': 'pending_update'
+        },
+        where: 'id = ?',
+        whereArgs: [projectId],
+      );
+
+      final index = _projects.indexWhere((p) => p.id == projectId);
+      if (index != -1) {
+        final old = _projects[index];
+        _projects[index] = ProjectModel(
+          id: old.id,
+          clientId: clientId,
+          name: name,
+          status: old.status,
+          notes: notes,
+          syncStatus: 'pending_update',
+          createdAt: old.createdAt,
+          timelineStartDate: old.timelineStartDate,
+          timelineEndDate: old.timelineEndDate,
+          timelineType: old.timelineType,
+          excludedDays: old.excludedDays,
+        );
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Error updating project: $e');
+      rethrow;
+    }
+  }
+
   Future<void> updateProjectStatus(String projectId, String newStatus) async {
     try {
       final db = await _dbHelper.database;

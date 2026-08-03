@@ -13,12 +13,15 @@ class CreateQuotationScreen extends StatefulWidget {
   final String? initialProjectId;
   final QuotationModel? existingQuotation;
   final List<QuotationItemModel>? existingItems;
-  
+  /// لو true يُفتح بنمط نسخ: يعبّئ البيانات لكنه ينشئ عرض جديد (لا يعدّل الأصلي).
+  final bool cloneAsNew;
+
   const CreateQuotationScreen({
-    super.key, 
+    super.key,
     this.initialProjectId,
     this.existingQuotation,
     this.existingItems,
+    this.cloneAsNew = false,
   });
 
   @override
@@ -34,7 +37,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
   final _discountController = TextEditingController(text: '0');
   final _notesController = TextEditingController();
 
-  bool get _isEditMode => widget.existingQuotation != null;
+  bool get _isEditMode => widget.existingQuotation != null && !widget.cloneAsNew;
 
   @override
   void initState() {
@@ -131,8 +134,11 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('إنشاء عرض سعر', style: TextStyle(fontWeight: FontWeight.bold)),
+        appBar: AppBar(
+        title: Text(
+          widget.cloneAsNew ? 'نسخ عرض سعر' : (_isEditMode ? 'تعديل عرض سعر' : 'إنشاء عرض سعر'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -307,7 +313,15 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                     children: [
                       Expanded(child: Text(item.itemName, style: const TextStyle(fontWeight: FontWeight.bold))),
                       IconButton(
+                        icon: const Icon(Icons.edit_outlined, color: Colors.blue, size: 20),
+                        tooltip: 'تعديل البند',
+                        onPressed: () {
+                          _showAddItemModal(editingItem: item, editingIndex: index);
+                        },
+                      ),
+                      IconButton(
                         icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                        tooltip: 'حذف البند',
                         onPressed: () {
                           setState(() {
                             _items.removeAt(index);
@@ -355,7 +369,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
     );
   }
 
-  void _showAddItemModal() {
+  void _showAddItemModal({QuotationItemModel? editingItem, int? editingIndex}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -368,9 +382,16 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
               bottom: MediaQuery.of(ctx).viewInsets.bottom,
             ),
             child: _AddItemModal(
+              editingItem: editingItem,
+              editingIndex: editingIndex,
               onAdd: (item) {
                 setState(() {
                   _items.add(item);
+                });
+              },
+              onEdit: (index, item) {
+                setState(() {
+                  _items[index] = item;
                 });
               },
             ),
@@ -465,8 +486,17 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
 
 class _AddItemModal extends StatefulWidget {
   final Function(QuotationItemModel) onAdd;
+  // دعم وضع التعديل: إن مُرّر editingItem تُعبأ الحقول ببياناته ويصبح الزر "تعديل"
+  final QuotationItemModel? editingItem;
+  final int? editingIndex;
+  final Function(int index, QuotationItemModel item)? onEdit;
 
-  const _AddItemModal({required this.onAdd});
+  const _AddItemModal({
+    required this.onAdd,
+    this.editingItem,
+    this.editingIndex,
+    this.onEdit,
+  });
 
   @override
   State<_AddItemModal> createState() => _AddItemModalState();
@@ -484,9 +514,28 @@ class _AddItemModalState extends State<_AddItemModal> {
   bool _isLoadingCatalog = true;
   TextEditingController? _searchCtrl;
 
+  // هل نحن في وضع التعديل؟ (يُحسب مرة في initState)
+  late final bool _isEditing;
+
   @override
   void initState() {
     super.initState();
+    _isEditing = widget.editingItem != null;
+
+    // إن كنا نعدّل بنداً موجوداً نعبّئ الحقول ببياناته مسبقاً.
+    if (_isEditing) {
+      final item = widget.editingItem!;
+      _nameCtrl.text = item.customName ?? '';
+      _qtyCtrl.text = item.quantity.toString();
+      _costCtrl.text = item.unitCost.toStringAsFixed(2);
+      _marginCtrl.text = item.markupPercent.toStringAsFixed(2);
+      _priceCtrl.text = item.unitPrice.toStringAsFixed(2);
+      // الحفاظ على رابط الكتالوج إن وُجد حتى لا يُعاد إنشاؤه كعنصر جديد.
+      if (item.catalogItemId != null && item.catalogItemId!.isNotEmpty) {
+        _selectedCatalogItem = {'id': item.catalogItemId, 'name': item.customName ?? ''};
+      }
+    }
+
     _fetchCatalogItems();
 
     _costCtrl.addListener(_onCostOrMarginChanged);
@@ -557,7 +606,10 @@ class _AddItemModalState extends State<_AddItemModal> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('إضافة بند', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(
+            _isEditing ? 'تعديل البند' : 'إضافة بند',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 16),
           
           if (_isLoadingCatalog)
@@ -669,9 +721,14 @@ class _AddItemModalState extends State<_AddItemModal> {
                   final cost = double.tryParse(_costCtrl.text) ?? 0.0;
                   final margin = double.tryParse(_marginCtrl.text) ?? 0.0;
                   final price = double.tryParse(_priceCtrl.text) ?? 0.0;
-                  
+
                   String? catalogId = _selectedCatalogItem?['id']?.toString();
-                  
+
+                  // في وضع التعديل نحتفظ بمعرّف الكتالوج الأصلي إن لم يُغيّر الاسم.
+                  if (_isEditing && catalogId == null && widget.editingItem!.catalogItemId != null && widget.editingItem!.catalogItemId!.isNotEmpty) {
+                    catalogId = widget.editingItem!.catalogItemId;
+                  }
+
                   if (catalogId == null) {
                     // Auto-add to catalog
                     final catalogProv = Provider.of<CatalogProvider>(context, listen: false);
@@ -686,17 +743,23 @@ class _AddItemModalState extends State<_AddItemModal> {
 
                   if (!context.mounted) return;
 
-                  widget.onAdd(QuotationItemModel(
-                    id: '', 
-                    quoteId: '', 
+                  final builtItem = QuotationItemModel(
+                    id: _isEditing ? widget.editingItem!.id : '',
+                    quoteId: _isEditing ? widget.editingItem!.quoteId : '',
                     catalogItemId: catalogId,
                     customName: _nameCtrl.text.trim(),
                     qty: qty,
                     unitCost: cost,
                     markupPercent: margin,
                     unitPrice: price,
-                  ));
-                  
+                  );
+
+                  if (_isEditing && widget.onEdit != null) {
+                    widget.onEdit!(widget.editingIndex!, builtItem);
+                  } else {
+                    widget.onAdd(builtItem);
+                  }
+
                   Navigator.pop(context);
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -710,7 +773,10 @@ class _AddItemModalState extends State<_AddItemModal> {
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text('إضافة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              child: Text(
+                _isEditing ? 'حفظ التعديل' : 'إضافة',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
             ),
           ),
         ],

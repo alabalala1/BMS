@@ -15,15 +15,14 @@ import 'features/settings/providers/settings_provider.dart';
 import 'features/inventory/providers/catalog_provider.dart';
 import 'features/memos/providers/memos_provider.dart';
 import 'services/http_server/http_server_provider.dart';
+import 'services/google_drive/backup_provider.dart';
 import 'core/theme/theme_provider.dart';
 import 'features/settings/screens/setup_wizard_screen.dart';
 import 'features/auth/screens/pin_screen.dart';
 import 'core/layout/main_layout.dart';
-import 'services/http_server/background_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeBackgroundService();
 
   runApp(
     MultiProvider(
@@ -42,6 +41,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => CatalogProvider()),
         ChangeNotifierProvider(create: (_) => MemosProvider()),
         ChangeNotifierProvider(create: (_) => HttpServerProvider()),
+        ChangeNotifierProvider(create: (_) => BackupProvider()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
       child: const MyBmsApp(),

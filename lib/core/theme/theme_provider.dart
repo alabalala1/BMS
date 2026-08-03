@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppTheme { defaultTheme, youthTheme, feminineTheme }
+enum DesignStyle { material, neumorphism, cupertino }
 
 class ThemeProvider with ChangeNotifier {
   AppTheme _currentTheme = AppTheme.defaultTheme;
+  DesignStyle _currentStyle = DesignStyle.material;
   bool _isDarkMode = false;
   
   AppTheme get currentTheme => _currentTheme;
+  DesignStyle get currentStyle => _currentStyle;
   bool get isDarkMode => _isDarkMode;
 
   ThemeProvider() {
@@ -18,7 +21,9 @@ class ThemeProvider with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _isDarkMode = prefs.getBool('isDarkMode') ?? false;
     int themeIndex = prefs.getInt('appTheme') ?? 0;
+    int styleIndex = prefs.getInt('designStyle') ?? 0;
     _currentTheme = AppTheme.values[themeIndex];
+    _currentStyle = DesignStyle.values[styleIndex];
     notifyListeners();
   }
 
@@ -36,14 +41,89 @@ class ThemeProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setDesignStyle(DesignStyle style) async {
+    _currentStyle = style;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('designStyle', style.index);
+    notifyListeners();
+  }
+
   ThemeData getTheme() {
+    ThemeData baseTheme;
     switch (_currentTheme) {
       case AppTheme.youthTheme:
-        return _buildYouthTheme();
+        baseTheme = _buildYouthTheme();
+        break;
       case AppTheme.feminineTheme:
-        return _buildFeminineTheme();
+        baseTheme = _buildFeminineTheme();
+        break;
       case AppTheme.defaultTheme:
-        return _buildDefaultTheme();
+        baseTheme = _buildDefaultTheme();
+        break;
+    }
+
+    return _applyDesignStyle(baseTheme);
+  }
+
+  ThemeData _applyDesignStyle(ThemeData base) {
+    switch (_currentStyle) {
+      case DesignStyle.material:
+        return base;
+      case DesignStyle.cupertino:
+        return base.copyWith(
+          platform: TargetPlatform.iOS,
+          appBarTheme: base.appBarTheme.copyWith(
+            centerTitle: true,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+          ),
+          cardTheme: base.cardTheme.copyWith(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: base.colorScheme.outline.withValues(alpha: 0.2)),
+            ),
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+        );
+      case DesignStyle.neumorphism:
+        final bgColor = _isDarkMode ? const Color(0xFF292D32) : const Color(0xFFE0E0E0);
+        return base.copyWith(
+          scaffoldBackgroundColor: bgColor,
+          appBarTheme: base.appBarTheme.copyWith(
+            backgroundColor: bgColor,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+          ),
+          cardTheme: base.cardTheme.copyWith(
+            color: bgColor,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: bgColor,
+              foregroundColor: base.colorScheme.primary,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            ),
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: bgColor,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        );
     }
   }
 

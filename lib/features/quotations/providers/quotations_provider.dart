@@ -60,10 +60,13 @@ class QuotationsProvider with ChangeNotifier {
           final itemModel = QuotationItemModel(
             id: _uuid.v4(),
             quoteId: quotation.id,
-            customName: item.itemName, // The getter `itemName` falls back to `customName`
+            catalogItemId: item.catalogItemId,
+            customName: item.customName ?? item.itemName,
             qty: item.qty,
             unitCost: item.unitCost,
+            markupPercent: item.markupPercent,
             unitPrice: item.unitPrice,
+            notes: item.notes,
             updatedAt: DateTime.now().toIso8601String(),
           );
           await txn.insert('quote_items', itemModel.toMap());
@@ -106,10 +109,13 @@ class QuotationsProvider with ChangeNotifier {
           final itemModel = QuotationItemModel(
             id: _uuid.v4(),
             quoteId: quotationId,
-            customName: item.itemName, 
+            catalogItemId: item.catalogItemId,
+            customName: item.customName ?? item.itemName,
             qty: item.qty,
             unitCost: item.unitCost,
+            markupPercent: item.markupPercent,
             unitPrice: item.unitPrice,
+            notes: item.notes,
             updatedAt: updatedAt,
           );
           await txn.insert('quote_items', itemModel.toMap());
