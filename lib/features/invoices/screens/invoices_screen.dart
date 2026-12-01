@@ -4,6 +4,7 @@ import '../providers/invoices_provider.dart';
 import '../models/invoice_model.dart';
 import 'invoice_details_screen.dart';
 import 'create_invoice_screen.dart';
+import '../../settings/providers/settings_provider.dart';
 
 import '../../projects/providers/projects_provider.dart';
 import '../../clients/providers/clients_provider.dart';
@@ -100,6 +101,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   }
 
   Widget _buildInvoiceCard(BuildContext context, InvoiceModel invoice) {
+    final currency = invoice.currency.isEmpty ? context.read<SettingsProvider>().getSetting('currency','USD') : invoice.currency;
     String shortId = invoice.id.length > 8 ? invoice.id.substring(0, 8).toUpperCase() : invoice.id.toUpperCase();
     
     Color statusColor = Colors.red;
@@ -174,6 +176,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 ),
               ],
             ),
+            Text(currency, style: const TextStyle(fontSize: 11)),
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
@@ -181,9 +184,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _buildMiniStat('الإجمالي', invoice.totalAmount.toStringAsFixed(2)),
-                // For now mocking paid/remaining since we don't fetch payments eagerly here
-                _buildMiniStat('المدفوع', invoice.status == 'paid' ? invoice.totalAmount.toStringAsFixed(2) : '0.00', color: Colors.green),
-                _buildMiniStat('المتبقي', invoice.status == 'paid' ? '0.00' : invoice.totalAmount.toStringAsFixed(2), color: Colors.red),
+                _buildMiniStat('المدفوع', invoice.paidAmount.toStringAsFixed(2), color: Colors.green),
+                _buildMiniStat('المتبقي', (invoice.totalAmount-invoice.paidAmount).clamp(0,double.infinity).toStringAsFixed(2), color: Colors.red),
               ],
             ),
           ],
@@ -204,3 +206,4 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     );
   }
 }
+

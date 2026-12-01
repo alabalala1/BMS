@@ -1,20 +1,33 @@
 # V2 implementation progress
 
-## Screen 02 — implemented
-- Search by project/client, status filters, overdue filter and delivery alerts from real dates.
-- Four project metrics, actual invoice totals/collections and expenses, optional budget.
-- Quick creation sheet stores client, budget and start/delivery dates. Safe database upgrade 5 -> 6 adds nullable budget; existing rows remain valid.
-- Fixed five navigation destinations preserved. Project cards open the existing workspace, pending Screen 03 redesign.
-- No project manager or completion percentage exists in the current schema. UI explicitly marks them unavailable; completed projects show 100%. No invented percentages.
-- Screen 03, 04 and 05 remain the next sequential steps from the supplied plan.
+## Completed screens
+- 01: PIN / biometric login.
+- 02: projects dashboard, search, filters, real financial data and creation sheet.
+- 03: lifecycle workspace with exactly 12 tabs, grid tab selector, contextual actions, and the same five bottom navigation destinations.
+- 04: three-step quotation wizard, editable lines, stored currency/date/unit/line discount, details, approval, sharing, cloning and invoice conversion.
+- 05: invoice details with live payment history, collection form, actual remaining amount, A4 preview/share/print and a reference QR code.
 
-## Android identity and updates
-- Keep applicationId `com.bms.app`, label `My BMS`, minimum API 24 and target API 36.
-- CI builds Android only: universal, ARM32, ARM64 and x86_64. Build metadata includes package, SDKs, native architectures and signing certificate fingerprints.
-- All APKs from the same run share a version code; each new run increments it.
-- In-place updates require the same applicationId AND certificate, plus a non-decreasing version code. The previous preview used an ephemeral debug key. The old private key is unavailable, so it cannot be guaranteed that a new release will update that installation.
-- Release signing is wired to GitHub Actions repository secrets: `BMS_KEYSTORE_BASE64`, `BMS_STORE_PASSWORD`, `BMS_KEY_PASSWORD`, `BMS_KEY_ALIAS`. Without them the preview keeps debug signing and emits a warning; this does not provide stable future updates.
-- Generate one private release keystore, keep an offline backup, and add its contents/passwords to repository secrets. Never commit a keystore or password. `*.jks`, `*.keystore` and `.signing/` are ignored.
-- Example local key generation: `keytool -genkeypair -v -keystore bms-release.jks -alias bms -keyalg RSA -keysize 2048 -validity 10000`. Run interactively so passwords stay out of shell history.
-- PowerShell encoding for the file secret: `[Convert]::ToBase64String([IO.File]::ReadAllBytes('bms-release.jks')) | Set-Clipboard`. Paste directly into GitHub's BMS_KEYSTORE_BASE64 secret, then clear the clipboard.
-- The reported Android text matches the system deprecated-ABI warning. Prefer ARM64 on ARM64 devices; verify build-info.txt before attributing it to target SDK. Current target SDK is already 36.
+## Workspace data and existing functions
+- BOQ estimates, stock records, tasks, custody records, report notes and meetings are persisted in project_workspace_entries, scoped by project and kind. Entries can be added, edited and deleted; tasks/meetings can be completed and custody marked returned.
+- Progress is completed task count / task count; a project marked completed shows 100%. The elapsed timeline remains separately labelled by the existing timeline UI.
+- Estimates are proposals, and stock quantities are manually recorded project balances. They do not create purchases, expenses or cash movements automatically.
+- Existing purchase, expense, document, financing/loan repayment, timeline and network-device operations remain accessible. Reports can be exported as real PDFs.
+- Database v7 adds workspace entries and quote/invoice metadata to the existing v6 database. No database reset is required.
+
+## Financial document consistency
+- The persisted quote total subtracts line discounts and the document discount. Fetching, editing and converting retain the same net amount and currency.
+- Invoice conversion prevents a second conversion through the detail UI. Discounted line prices are carried into invoice items and the document discount is retained separately.
+- Foreign-currency payments require the actual counterpart in treasury currency. The invoice payment and cash movement still commit together. No exchange rate is guessed.
+- Base-currency dashboard/project aggregates exclude foreign-currency invoice amounts; each invoice and quotation displays its own currency. This is not a new consolidated currency-conversion reporting system.
+- New PDFs show actual payment totals and any difference between stored invoice totals and line sums explicitly. Legacy invoice tax information that was never stored cannot be reconstructed.
+- QR codes carry a document reference/summary; they are not a statutory tax-compliance QR implementation.
+
+## Builds and identity
+- Android only: universal, ARM32, ARM64 and x86_64. Flutter 3.44.0 is pinned.
+- applicationId stays com.bms.app; per-run APK version codes are unified and increase on subsequent runs.
+- Stable release signing requires BMS_KEYSTORE_BASE64, BMS_STORE_PASSWORD, BMS_KEY_PASSWORD and BMS_KEY_ALIAS in GitHub repository secrets. No signing key or secret is committed. Until configured, preview builds use an ephemeral debug key.
+- The private key setup instructions are local in C:\apps\BMS\.signing\README.txt.
+
+## Validation
+- CI analyzes changed Dart sources and tests v6-to-v7 migration, fresh database creation, legacy project fields, persisted quote discounts/currency/date, and atomic foreign-currency payments with overpayment rejection.
+- APK builds verify compilation. Physical-device behavior, biometric prompts and print/share system sheets still require device review.

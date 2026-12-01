@@ -134,7 +134,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     if (mounted) await _refresh();
   }
   Widget _card(BuildContext c, ProjectModel p) {
-    final invoices = context.read<InvoicesProvider>().invoices.where((i) => i.projectId == p.id);
+    final primaryCurrency = context.read<SettingsProvider>().getSetting('currency','USD');
+    final invoices = context.read<InvoicesProvider>().invoices.where((i) => i.projectId == p.id && (i.currency.isEmpty || i.currency == primaryCurrency));
     final invoiced = invoices.fold(0.0, (s, i) => s + i.totalAmount);
     final collected = invoices.fold(0.0, (s, i) => s + i.paidAmount);
     final expenses = context.read<ProjectExpensesProvider>().expenses.where((e) => e.projectId == p.id).fold(0.0, (s, e) => s + e.amount);
@@ -174,3 +175,4 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       ]))));
   }
 }
+

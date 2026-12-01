@@ -146,7 +146,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Consumer4<TreasuryProvider, InvoicesProvider, ProjectPurchasesProvider, ProjectExpensesProvider>(
       builder: (context, treasury, invoicesProv, purchasesProv, expensesProv, child) {
         
-        final totalInvoices = invoicesProv.invoices.fold(0.0, (sum, inv) => sum + inv.totalAmount);
+        final totalInvoices = invoicesProv.invoices.where((inv) => inv.currency.isEmpty || inv.currency == currency).fold(0.0, (sum, inv) => sum + inv.totalAmount);
         final totalPurchases = purchasesProv.purchases.fold(0.0, (sum, pur) => sum + pur.totalCost);
         final totalExpenses = expensesProv.expenses.fold(0.0, (sum, exp) => sum + exp.amount);
         
@@ -404,3 +404,4 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 }
+

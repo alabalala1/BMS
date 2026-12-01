@@ -94,8 +94,9 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
   }
 
   Widget _buildQuotationCard(BuildContext context, QuotationModel quotation, String currency) {
+    currency = quotation.currency.isEmpty ? currency : quotation.currency;
     String shortId = quotation.id.length > 8 ? quotation.id.substring(0, 8).toUpperCase() : quotation.id.toUpperCase();
-    String formattedDate = quotation.createdAt != null ? quotation.createdAt!.split('T')[0] : 'N/A';
+    String formattedDate = (quotation.quoteDate ?? quotation.createdAt ?? '').split('T').first;
     
     // Fetch Project and Client Names
     final projectsProv = Provider.of<ProjectsProvider>(context, listen: false);
@@ -193,3 +194,4 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
     );
   }
 }
+

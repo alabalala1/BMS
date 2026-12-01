@@ -198,6 +198,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
     final sales=primary.fold(0.0,(s,i)=>s+i.totalAmount);
     final expenses=context.watch<ProjectExpensesProvider>().expenses.where((e)=>e.projectId==widget.projectId).fold(0.0,(s,e)=>s+e.amount);
     final purchases=context.watch<ProjectPurchasesProvider>().purchases.where((e)=>e.projectId==widget.projectId).fold(0.0,(s,e)=>s+e.totalCost);
+    final outstanding = context.watch<ProjectFundsProvider>().funds.where((f)=>f.projectId==widget.projectId && f.fundType=='external_loan').fold(0.0,(s,f)=>s+f.amount) - _totalRepayments;
     final progress=project.status=='completed'?1.0:_taskCount>0?_taskDone/_taskCount:0.0;
     return ListView(padding:const EdgeInsets.all(16),children:[
       BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -211,6 +212,9 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
         _overviewMetric('المصروفات الفعلية','${(expenses+purchases).toStringAsFixed(2)} $currency',cs.maxWidth),
         _overviewMetric('الربح المتوقع','${(sales-expenses-purchases).toStringAsFixed(2)} $currency',cs.maxWidth),
       ])),
+      const SizedBox(height:12),
+      BmsCard(child:_buildTimelineProgressBar(project)),
+      if(outstanding>0) BmsCard(child:ListTile(contentPadding:EdgeInsets.zero,title:const Text('التزامات التمويل المتبقية'),subtitle:Text('${outstanding.toStringAsFixed(2)} $currency'),onTap:()=>_showRepayProjectLoanDialog(context,context.read<ProjectFundsProvider>()))),
       const SizedBox(height:12),const Text('الربح المتوقع = الفواتير ناقص المشتريات والمصروفات المسجلة؛ ليس رصيداً نقدياً.',style:TextStyle(fontSize:11,color:Colors.grey)),
       if(invoices.any((i)=>i.currency.isNotEmpty&&i.currency!=currency)) const Text('المؤشرات أعلاه بعملة التطبيق فقط؛ راجع الفواتير الأخرى بعملتها.',style:TextStyle(fontSize:11)),
       const SizedBox(height:20),const Text('اختصارات دورة المشروع',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),const SizedBox(height:12),
@@ -313,8 +317,8 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                                 color: f.fundType == 'capital'
                                     ? (Theme.of(context).brightness ==
                                             Brightness.dark
-                                        ? Colors.blue.shade900
-                                        : Colors.blue.shade50)
+                                        ? BmsDesign.primary
+                                        : BmsDesign.primaryContainer)
                                     : (Theme.of(context).brightness ==
                                             Brightness.dark
                                         ? Colors.orange.shade900
@@ -326,7 +330,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                                     ? Icons.account_balance
                                     : Icons.monetization_on,
                                 color: f.fundType == 'capital'
-                                    ? Colors.blue
+                                    ? BmsDesign.primary
                                     : Colors.orange,
                               ),
                             ),
@@ -363,7 +367,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                   icon: const Icon(Icons.add),
                   label: const Text('إضافة تمويل'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
+                    backgroundColor: BmsDesign.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
@@ -1124,7 +1128,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('المنصرم: $elapsedDays يوم', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue.shade700)),
+            Text('المنصرم: $elapsedDays يوم', style: TextStyle(fontWeight: FontWeight.bold, color: BmsDesign.primary)),
             Text('المتبقي: $remainingDays يوم', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange.shade700)),
           ],
         ),
@@ -1134,7 +1138,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
           child: LinearProgressIndicator(
             value: progress,
             backgroundColor: Colors.orange.shade100,
-            color: Colors.blue.shade700,
+            color: BmsDesign.primary,
             minHeight: 12,
           ),
         ),
@@ -1428,7 +1432,7 @@ class _TimelineFormState extends State<_TimelineForm> {
             icon: const Icon(Icons.save),
             label: const Text('حفظ الجدول الزمني'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue,
+              backgroundColor: BmsDesign.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1439,4 +1443,6 @@ class _TimelineFormState extends State<_TimelineForm> {
     );
   }
 }
+
+
 
