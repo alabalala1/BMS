@@ -116,7 +116,7 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
                       children: List.generate(6, (i) => Padding(padding: EdgeInsets.only(left: i == 0 ? 0 : 14),
                         child: AnimatedScale(scale: i < _pin.length ? 1.1 : 1, duration: const Duration(milliseconds: 160),
                           child: AnimatedContainer(duration: const Duration(milliseconds: 160), width: 14, height: 14,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: i < _pin.length ? BmsDesign.primary : border))))))))),
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: i < _pin.length ? BmsDesign.primary : border)))))))))),
                 const SizedBox(height: 16),
                 SizedBox(height: 24, child: _busy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -147,3 +147,4 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
     ));
   }
 }
+
