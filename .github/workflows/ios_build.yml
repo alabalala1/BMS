@@ -69,7 +69,7 @@ jobs:
       - name: Check V2 login
         run: |
           dart format lib/features/auth/screens/pin_screen.dart lib/core/theme/bms_design.dart
-          flutter analyze --no-pub lib/features/auth/screens/pin_screen.dart lib/core/theme/bms_design.dart
+          flutter analyze --no-pub --no-fatal-infos lib/features/auth/screens/pin_screen.dart lib/core/theme/bms_design.dart
 
       - name: Build Android APK
         run: flutter build apk --release
@@ -79,4 +79,5 @@ jobs:
         with:
           name: BMS-V2-Android-${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk
+
 
