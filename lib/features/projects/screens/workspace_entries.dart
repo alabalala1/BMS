@@ -54,7 +54,7 @@ class WorkspaceEntriesState extends State<WorkspaceEntries> {
           const SizedBox(height: 16),
           TextFormField(controller: title, decoration: const InputDecoration(labelText: 'العنوان / اسم البند'), validator: (v) => v == null || v.trim().isEmpty ? 'أدخل العنوان' : null),
           if (boq || stock) ...[
-            const SizedBox(height: 12), Row(children: [Expanded(child: TextFormField(controller: qty, decoration: const InputDecoration(labelText: 'الكمية'), keyboardType: TextInputType.number, validator: (v) => number(v) ?? ((double.tryParse(v!) ?? 0) <= 0 ? 'يجب أن تكون أكبر من صفر' : null))), const SizedBox(width: 12), Expanded(child: TextFormField(controller: unit, decoration: const InputDecoration(labelText: 'الوحدة')))]),
+            const SizedBox(height: 12), Row(children: [Expanded(child: TextFormField(controller: qty, decoration: const InputDecoration(labelText: 'الكمية'), keyboardType: TextInputType.number, validator: (v) => number(v) ?? (boq && (double.tryParse(v!) ?? 0) <= 0 ? 'يجب أن تكون أكبر من صفر' : null))), const SizedBox(width: 12), Expanded(child: TextFormField(controller: unit, decoration: const InputDecoration(labelText: 'الوحدة')))]),
           ],
           if (boq || custody) ...[const SizedBox(height: 12), TextFormField(controller: cost, decoration: InputDecoration(labelText: boq ? 'تكلفة الوحدة' : 'قيمة العهدة', suffixText: widget.currency), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: number)],
           if (boq) ...[const SizedBox(height: 12), TextFormField(controller: margin, decoration: const InputDecoration(labelText: 'هامش الإضافة %'), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: number)],
@@ -116,3 +116,4 @@ class WorkspaceEntriesState extends State<WorkspaceEntries> {
     ]));
   }
 }
+

@@ -456,6 +456,10 @@ class DatabaseHelper {
       await db.execute("ALTER TABLE quote_items ADD COLUMN unit TEXT NOT NULL DEFAULT 'حبة'");
       await db.execute("ALTER TABLE quote_items ADD COLUMN item_discount REAL NOT NULL DEFAULT 0");
       await db.execute("ALTER TABLE invoices ADD COLUMN currency TEXT NOT NULL DEFAULT ''");
+      final currencyRows = await db.query('settings', where: 'key = ?', whereArgs: ['currency']);
+      final legacyCurrency = currencyRows.isEmpty ? 'USD' : currencyRows.first['value'] as String;
+      await db.update('quotes', {'currency': legacyCurrency}, where: 'currency = ?', whereArgs: ['']);
+      await db.update('invoices', {'currency': legacyCurrency}, where: 'currency = ?', whereArgs: ['']);
     }
     if (oldVersion < 6) {
       await db.execute('ALTER TABLE projects ADD COLUMN budget REAL');
@@ -569,6 +573,7 @@ class DatabaseHelper {
     await db.execute('DELETE FROM project_funds');
     await db.execute('DELETE FROM fund_repayments');
     await db.execute('DELETE FROM project_capital_transfers');
+    await db.execute('DELETE FROM project_workspace_entries');
     await db.execute('DELETE FROM projects');
     await db.execute('DELETE FROM clients');
     
@@ -666,5 +671,6 @@ class DatabaseHelper {
     );
   }
 }
+
 
 

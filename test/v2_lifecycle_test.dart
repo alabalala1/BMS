@@ -19,6 +19,7 @@ void main() {
   tearDownAll(() async { await DatabaseHelper.instance.resetDatabase(); await directory.delete(recursive: true); });
   test('Upgrade v6 preserves existing rows and enables workspace entries', () async {
     final old = await openDatabase('${directory.path}/my_bms_local_v3.db', version: 6, onCreate: (db, _) async {
+      await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
       await db.execute('CREATE TABLE projects (id TEXT PRIMARY KEY, budget REAL)');
       await db.execute('CREATE TABLE quotes (id TEXT PRIMARY KEY)');
       await db.execute('CREATE TABLE quote_items (id TEXT PRIMARY KEY)');
@@ -50,6 +51,9 @@ void main() {
     expect(items.single.itemDiscount,20); expect(items.single.total,280);
     await quotes.updateQuotationStatus(q.id,'sent');
     expect(quotes.quotations.single.currency,'SAR');
+    await quotes.updateQuotation(q.id,'project',250,30,'draft','Updated',items,currency:'SAR',quoteDate:'2026-12-02');
+    expect(quotes.quotations.single.currency,'SAR');
+    expect(quotes.quotations.single.quoteDate,'2026-12-02');
     final invoices=InvoicesProvider();
     await invoices.addInvoice('project',q.calculatedTotal,'2026-12-31',[InvoiceItemModel(id:'',invoiceId:'',qty:2,unitPrice:140)],quoteId:q.id,currency:q.currency,discount:q.discount);
     await db.insert('settings',{'key':'currency','value':'USD'});
@@ -64,3 +68,4 @@ void main() {
     expect((await db.query('capital_log')).length,1);
   });
 }
+

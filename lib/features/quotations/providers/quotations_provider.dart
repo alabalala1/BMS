@@ -13,6 +13,12 @@ class QuotationsProvider with ChangeNotifier {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
   final Uuid _uuid = const Uuid();
 
+  Future<String> _primaryCurrency() async {
+    final db = await _dbHelper.database;
+    final rows = await db.query('settings', where: 'key = ?', whereArgs: ['currency']);
+    return rows.isEmpty ? 'USD' : rows.first['value'] as String;
+  }
+
   Future<void> fetchQuotations() async {
     _isLoading = true;
     notifyListeners();
@@ -38,6 +44,8 @@ class QuotationsProvider with ChangeNotifier {
   }
 
   Future<void> addQuotation(String projectId, double totalAmount, double discount, String status, String? notes, List<QuotationItemModel> items, {String currency = '', String? quoteDate}) async {
+    if (currency.isEmpty) currency = await _primaryCurrency();
+    quoteDate ??= DateTime.now().toIso8601String();
     final quotation = QuotationModel(
       id: _uuid.v4(),
       projectId: projectId, currency: currency, quoteDate: quoteDate,
@@ -82,6 +90,13 @@ class QuotationsProvider with ChangeNotifier {
   }
 
   Future<void> updateQuotation(String quotationId, String projectId, double totalAmount, double discount, String status, String? notes, List<QuotationItemModel> items, {String currency = '', String? quoteDate}) async {
+    final metadataDb = await _dbHelper.database;
+    final metadataRows = await metadataDb.query('quotes', where: 'id = ?', whereArgs: [quotationId]);
+    if (metadataRows.isNotEmpty) {
+      if (currency.isEmpty) currency = metadataRows.first['currency'] as String? ?? '';
+      quoteDate ??= metadataRows.first['quote_date'] as String?;
+    }
+    if (currency.isEmpty) currency = await _primaryCurrency();
     try {
       final db = await _dbHelper.database;
       
@@ -128,7 +143,7 @@ class QuotationsProvider with ChangeNotifier {
         final old = _quotations[index];
         _quotations[index] = QuotationModel(
           id: old.id,
-          projectId: projectId,
+          projectId: projectId, currency: currency, quoteDate: quoteDate,
           discount: discount,
           status: status,
           notes: notes,
@@ -203,5 +218,6 @@ class QuotationsProvider with ChangeNotifier {
     }
   }
 }
+
 
 

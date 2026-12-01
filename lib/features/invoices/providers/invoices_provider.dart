@@ -45,6 +45,11 @@ class InvoicesProvider with ChangeNotifier {
   }
 
   Future<void> addInvoice(String projectId, double totalAmount, String dueDate, List<InvoiceItemModel> items, {String? quoteId, String currency = '', double discount = 0}) async {
+    if (currency.isEmpty) {
+      final metadataDb = await _dbHelper.database;
+      final settings = await metadataDb.query('settings', where: 'key = ?', whereArgs: ['currency']);
+      currency = settings.isEmpty ? 'USD' : settings.first['value'] as String;
+    }
     final invoice = InvoiceModel(
       id: _uuid.v4(),
       projectId: projectId, currency: currency, discount: discount,
@@ -222,4 +227,5 @@ class InvoicesProvider with ChangeNotifier {
     }
   }
 }
+
 
