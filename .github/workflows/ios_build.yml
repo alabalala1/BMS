@@ -23,6 +23,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          flutter-version: '3.41.5'
 
       - name: Install Dependencies
         run: flutter pub get
@@ -62,6 +63,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          flutter-version: '3.41.5'
 
       - name: Install Dependencies
         run: flutter pub get
@@ -71,13 +73,22 @@ jobs:
           dart format lib/features/auth/screens/pin_screen.dart lib/core/theme/bms_design.dart
           flutter analyze --no-pub --no-fatal-infos lib/features/auth/screens/pin_screen.dart lib/core/theme/bms_design.dart
 
-      - name: Build Android APK
-        run: flutter build apk --release
+      # Keep the universal APK before the split build updates the output directory.
+      - name: Build Android APKs
+        run: |
+          mkdir -p dist/android
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk dist/android/BMS-V2-universal.apk
+          flutter build apk --release --split-per-abi
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/android/BMS-V2-armeabi-v7a.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/android/BMS-V2-arm64-v8a.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk dist/android/BMS-V2-x86_64.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BMS-V2-Android-${{ github.run_number }}
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: BMS-V2-Android-APKs-${{ github.run_number }}
+          path: dist/android/*.apk
+          if-no-files-found: error
 
 
