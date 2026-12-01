@@ -1,208 +1,176 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'project_workspace_screen.dart';
-import '../providers/projects_provider.dart';
+import '../../../core/theme/bms_design.dart';
+import '../../../core/theme/theme_provider.dart';
 import '../../clients/providers/clients_provider.dart';
 import '../../invoices/providers/invoices_provider.dart';
+import '../../settings/providers/settings_provider.dart';
 import '../models/project_model.dart';
+import '../providers/projects_provider.dart';
+import '../providers/project_expenses_provider.dart';
+import 'project_workspace_screen.dart';
+import 'project_create_sheet.dart';
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({super.key});
-
   @override
   State<ProjectsScreen> createState() => _ProjectsScreenState();
 }
 
 class _ProjectsScreenState extends State<ProjectsScreen> {
+  String _search = '', _filter = 'الكل';
+  String? _loadError;
+  static const _filters = ['الكل', 'قيد التنفيذ', 'مسودة / عرض سعر', 'مكتمل', 'متأخر'];
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<ProjectsProvider>(context, listen: false).fetchProjects();
-      Provider.of<ClientsProvider>(context, listen: false).fetchClients();
-      Provider.of<InvoicesProvider>(context, listen: false).fetchInvoices();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
-
+  Future<void> _refresh() async {
+    try {
+      await Future.wait([
+        context.read<ProjectsProvider>().fetchProjects(),
+        context.read<ClientsProvider>().fetchClients(),
+        context.read<InvoicesProvider>().fetchInvoices(),
+        context.read<ProjectExpensesProvider>().fetchAllExpenses(),
+      ]);
+      if (mounted) setState(() => _loadError = null);
+    } catch (_) {
+      if (mounted) setState(() => _loadError = 'تعذر تحميل البيانات، اسحب لإعادة المحاولة');
+    }
+  }
+  bool _late(ProjectModel p) {
+    final date = DateTime.tryParse(p.timelineEndDate ?? '');
+    final today = DateUtils.dateOnly(DateTime.now());
+    return date != null && date.isBefore(today) && !['completed', 'cancelled', 'lost'].contains(p.status);
+  }
+  String _status(ProjectModel p) => switch (p.status) {
+    'lead' => 'بانتظار الموافقة', 'won' => 'معتمد', 'in_progress' => 'قيد التنفيذ',
+    'completed' => 'مكتمل', 'lost' => 'مرفوض', 'cancelled' => 'ملغي', _ => p.status,
+  };
+  String _client(ProjectModel p) {
+    for (final c in context.read<ClientsProvider>().clients) {
+      if (c.id == p.clientId) return c.name;
+    }
+    return 'عميل غير متاح';
+  }
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final projects = context.watch<ProjectsProvider>();
+    context.watch<ClientsProvider>();
+    context.watch<InvoicesProvider>();
+    context.watch<ProjectExpensesProvider>();
+    final dark = context.watch<ThemeProvider>().isDarkMode;
+    final overdue = projects.projects.where(_late).toList();
+    final list = projects.projects.where((p) {
+      final matchesSearch = '${p.name} ${_client(p)}'.toLowerCase().contains(_search.toLowerCase().trim());
+      final matchesFilter = switch (_filter) {
+        'قيد التنفيذ' => p.status == 'in_progress',
+        'مسودة / عرض سعر' => p.status == 'lead',
+        'مكتمل' => p.status == 'completed',
+        'متأخر' => _late(p), _ => true,
+      };
+      return matchesSearch && matchesFilter;
+    }).toList();
+    return Theme(data: BmsDesign.theme(dark), child: Builder(builder: (context) => Scaffold(
       appBar: AppBar(
-        title: const Text('المشاريع',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
+        leading: Padding(padding: const EdgeInsets.all(10), child: CircleAvatar(
+          backgroundColor: BmsDesign.primaryContainer, child: const Text('م', style: TextStyle(color: BmsDesign.primary, fontWeight: FontWeight.w800)))),
+        title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('نظام إدارة الأعمال • BMS', style: TextStyle(fontSize: 10)),
+          Text('إدارة المشاريع', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        ]),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: () {
-              // Show filter bottom sheet
-            },
-          ),
+          IconButton(tooltip: 'تبديل المظهر', onPressed: () => context.read<ThemeProvider>().toggleDarkMode(), icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined)),
+          IconButton(tooltip: 'تنبيهات التسليم', onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true,
+            builder: (_) => SafeArea(child: ListView(shrinkWrap: true, children: [
+              const ListTile(title: Text('تنبيهات تسليم المشاريع')),
+              if (overdue.isEmpty) const ListTile(title: Text('لا توجد مشاريع متأخرة')),
+              ...overdue.map((p) => ListTile(title: Text(p.name), subtitle: Text('التسليم: ${p.timelineEndDate?.split('T').first}'),
+                onTap: () { Navigator.pop(context); _open(p); })),
+            ]))), icon: Badge(isLabelVisible: overdue.isNotEmpty, smallSize: 7, child: const Icon(Icons.notifications_none))),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'بحث باسم المشروع أو العميل...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: Colors.grey.shade100,
-              ),
-            ),
-          ),
-          Expanded(
-            child:
-                Consumer3<ProjectsProvider, ClientsProvider, InvoicesProvider>(
-              builder:
-                  (context, projectsProv, clientsProv, invoicesProv, child) {
-                if (projectsProv.isLoading) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final projects = projectsProv.projects;
-                if (projects.isEmpty) {
-                  return const Center(child: Text('لا توجد مشاريع حتى الآن.'));
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  itemCount: projects.length,
-                  itemBuilder: (context, index) {
-                    final project = projects[index];
-                    final client = clientsProv.clients
-                        .firstWhere(
-                          (c) => c.id == project.clientId,
-                          orElse: () => throw Exception('Client not found'),
-                        )
-                        .name;
-
-                    final projectInvoices = invoicesProv.invoices
-                        .where((inv) => inv.projectId == project.id);
-                    final totalInvoicesAmount = projectInvoices.fold(
-                        0.0, (sum, item) => sum + item.totalAmount);
-                    final totalCollected = projectInvoices.fold(
-                        0.0, (sum, item) => sum + item.paidAmount);
-                    const expenses = 0.0;
-
-                    return _buildProjectCard(project, client,
-                        totalInvoicesAmount, totalCollected, expenses);
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
+      body: RefreshIndicator(onRefresh: _refresh, child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
+        SliverPadding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), sliver: SliverToBoxAdapter(child: Column(children: [
+          LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 10, runSpacing: 10, children: [
+            _metric(context, 'إجمالي المشاريع', projects.projects.length, Icons.folder_outlined, constraints.maxWidth),
+            _metric(context, 'قيد التنفيذ', projects.projects.where((p) => p.status == 'in_progress').length, Icons.timelapse, constraints.maxWidth),
+            _metric(context, 'بانتظار الموافقة', projects.projects.where((p) => p.status == 'lead').length, Icons.hourglass_empty, constraints.maxWidth),
+            _metric(context, 'مكتمل', projects.projects.where((p) => p.status == 'completed').length, Icons.task_alt, constraints.maxWidth),
+          ])),
+          const SizedBox(height: 16),
+          TextField(onChanged: (value) => setState(() => _search = value), decoration: InputDecoration(
+            hintText: 'بحث باسم المشروع أو العميل...', hintStyle: const TextStyle(fontSize: 12), prefixIcon: const Icon(Icons.search),
+            isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 10), filled: true, fillColor: Theme.of(context).colorScheme.surface,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _border(context))))),
+          const SizedBox(height: 10),
+          SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: _filters.map((f) => Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8), child: ChoiceChip(label: Text(f, style: const TextStyle(fontSize: 11)),
+              selected: _filter == f, onSelected: (_) => setState(() => _filter = f), selectedColor: BmsDesign.primaryContainer,
+              labelStyle: TextStyle(color: _filter == f ? BmsDesign.primary : null), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))))).toList())),
+          const SizedBox(height: 12),
+          if (_loadError != null) Text(_loadError!),
+        ]))),
+        if (projects.isLoading) const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+        else if (list.isEmpty) const SliverFillRemaining(hasScrollBody: false, child: Center(child: Text('لا توجد مشاريع مطابقة')))
+        else SliverPadding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 100), sliver: SliverList(delegate: SliverChildBuilderDelegate(
+          (context, i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _card(context, list[i])), childCount: list.length))),
+      ])),
+      floatingActionButton: FloatingActionButton.extended(backgroundColor: BmsDesign.primary, foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        onPressed: () async { await showProjectCreateSheet(context); if (mounted) await _refresh(); },
+        icon: const Icon(Icons.add), label: const Text('مشروع جديد')),
+    )));
   }
-
-  Widget _buildProjectCard(ProjectModel project, String clientName,
-      double totalInvoices, double totalCollected, double expenses) {
-    return Card(
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => ProjectWorkspaceScreen(
-                projectId: project.id,
-                projectName: project.name,
-                clientName: clientName,
-              ),
-            ),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('#${project.id.substring(0, 8)}',
-                    style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    project.status == 'lead' ? 'فرصة بيعية' : project.status,
-                    style: const TextStyle(
-                        color: Colors.blue,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(project.name,
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Icon(Icons.business, size: 16, color: Colors.grey.shade600),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    clientName,
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Divider(),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                    child: _buildMiniStat(
-                        'الفواتير', totalInvoices.toStringAsFixed(2))),
-                Expanded(
-                    child: _buildMiniStat(
-                        'المحصل', totalCollected.toStringAsFixed(2),
-                        color: Colors.green)),
-                Expanded(
-                    child: _buildMiniStat(
-                        'التكاليف', expenses.toStringAsFixed(2),
-                        color: Colors.red)),
-              ],
-            ),
-          ],
-        ),
-        ),
-      ),
-    );
+  Color _border(BuildContext c) => Theme.of(c).brightness == Brightness.dark ? BmsDesign.darkBorder : BmsDesign.lightBorder;
+  Widget _metric(BuildContext c, String label, int value, IconData icon, double width) => Container(
+    width: (width - 10) / 2, padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: Theme.of(c).colorScheme.surface, border: Border.all(color: _border(c)), borderRadius: BorderRadius.circular(16)),
+    child: Row(children: [Icon(icon, color: BmsDesign.primary, size: 22), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+      children: [Text('$value', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)), Text(label, style: const TextStyle(fontSize: 10))]))]));
+  Future<void> _open(ProjectModel p) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => ProjectWorkspaceScreen(projectId: p.id, projectName: p.name, clientName: _client(p))));
+    if (mounted) await _refresh();
   }
-
-  Widget _buildMiniStat(String label, String value, {Color? color}) {
-    return Column(
-      children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        const SizedBox(height: 4),
-        Text(value,
-            style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: color ?? Colors.black87)),
-      ],
-    );
+  Widget _card(BuildContext c, ProjectModel p) {
+    final invoices = context.read<InvoicesProvider>().invoices.where((i) => i.projectId == p.id);
+    final invoiced = invoices.fold(0.0, (s, i) => s + i.totalAmount);
+    final collected = invoices.fold(0.0, (s, i) => s + i.paidAmount);
+    final expenses = context.read<ProjectExpensesProvider>().expenses.where((e) => e.projectId == p.id).fold(0.0, (s, e) => s + e.amount);
+    final currency = context.read<SettingsProvider>().getSetting('currency', 'USD');
+    String money(double n) => '${n.toStringAsFixed(2)} $currency';
+    final color = _late(p) ? const Color(0xFFF43F5E) : BmsDesign.primary;
+    return Material(color: Theme.of(c).colorScheme.surface, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: _border(c))),
+      clipBehavior: Clip.antiAlias, child: InkWell(onTap: () => _open(p), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_client(p), style: const TextStyle(fontSize: 11, color: Colors.grey)), const SizedBox(height: 4),
+          Text(p.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+        ])), Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: color.withValues(alpha: .1), borderRadius: BorderRadius.circular(20)),
+          child: Text(_late(p) ? 'متأخر' : _status(p), style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold)))]),
+        const SizedBox(height: 14),
+        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: BmsDesign.primary.withValues(alpha: .06), borderRadius: BorderRadius.circular(14)), child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('الميزانية / القيمة', style: TextStyle(fontSize: 10)),
+            Text(p.budget != null ? money(p.budget!) : 'غير محددة', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+            Text('الفواتير: ${money(invoiced)}', style: const TextStyle(fontSize: 10)),
+          ])), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('المصروفات / المحصل', style: TextStyle(fontSize: 10)),
+            Text(money(expenses), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            Text('المحصل: ${money(collected)}', style: const TextStyle(fontSize: 10, color: BmsDesign.primary)),
+          ])),
+        ])),
+        const SizedBox(height: 14),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('نسبة الإنجاز', style: TextStyle(fontSize: 11)),
+          Text(p.status == 'completed' ? '100%' : 'غير مسجلة', style: const TextStyle(fontSize: 11))]),
+        const SizedBox(height: 6),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(minHeight: 8, value: p.status == 'completed' ? 1 : 0,
+          color: BmsDesign.primary, backgroundColor: _border(c))),
+        const SizedBox(height: 14),
+        Row(children: [const Icon(Icons.calendar_today_outlined, size: 14), const SizedBox(width: 6),
+          Expanded(child: Text('التسليم: ${p.timelineEndDate?.split('T').first ?? 'غير محدد'}', style: const TextStyle(fontSize: 10))),
+          const Tooltip(message: 'مدير المشروع غير معيّن', child: CircleAvatar(radius: 14, child: Icon(Icons.person_outline, size: 16))),
+        ]),
+      ]))));
   }
 }

@@ -56,7 +56,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 5,
+      version: 6,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -111,6 +111,7 @@ class DatabaseHelper {
         name $textType NOT NULL,
         status $textType NOT NULL DEFAULT 'lead',
         notes $textType,
+        budget REAL,
         is_template $intType DEFAULT 0,
         sync_status $textType DEFAULT 'pending_insert',
         created_at $textType DEFAULT CURRENT_TIMESTAMP,
@@ -433,6 +434,9 @@ class DatabaseHelper {
         )
       ''');
     }
+    if (oldVersion < 6) {
+      await db.execute('ALTER TABLE projects ADD COLUMN budget REAL');
+    }
     if (oldVersion < 5) {
       // Add V2 fields to network_devices
       await db.execute('ALTER TABLE network_devices ADD COLUMN physicalLocation TEXT');
@@ -639,3 +643,4 @@ class DatabaseHelper {
     );
   }
 }
+

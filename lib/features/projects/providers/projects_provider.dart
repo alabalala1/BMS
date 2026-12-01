@@ -26,19 +26,21 @@ class ProjectsProvider with ChangeNotifier {
       });
     } catch (e) {
       debugPrint('Error fetching projects: $e');
+      rethrow;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  Future<void> addProject(String clientId, String name, String? notes) async {
+  Future<void> addProject(String clientId, String name, String? notes, {double? budget, String? startDate, String? endDate}) async {
     final project = ProjectModel(
       id: _uuid.v4(),
       clientId: clientId,
       name: name,
       notes: notes,
       createdAt: DateTime.now().toIso8601String(),
+      budget: budget, timelineStartDate: startDate, timelineEndDate: endDate,
     );
 
     try {
@@ -71,6 +73,7 @@ class ProjectsProvider with ChangeNotifier {
       if (index != -1) {
         final old = _projects[index];
         _projects[index] = ProjectModel(
+          budget: old.budget,
           id: old.id,
           clientId: clientId,
           name: name,
@@ -105,6 +108,7 @@ class ProjectsProvider with ChangeNotifier {
       if (index != -1) {
         final old = _projects[index];
         _projects[index] = ProjectModel(
+          budget: old.budget,
           id: old.id,
           clientId: old.clientId,
           name: old.name,
@@ -112,6 +116,8 @@ class ProjectsProvider with ChangeNotifier {
           notes: old.notes,
           syncStatus: 'pending_update',
           createdAt: old.createdAt,
+          timelineStartDate: old.timelineStartDate, timelineEndDate: old.timelineEndDate,
+          timelineType: old.timelineType, excludedDays: old.excludedDays,
         );
         notifyListeners();
       }
@@ -146,6 +152,7 @@ class ProjectsProvider with ChangeNotifier {
       if (index != -1) {
         final old = _projects[index];
         _projects[index] = ProjectModel(
+          budget: old.budget,
           id: old.id,
           clientId: old.clientId,
           name: old.name,
@@ -176,3 +183,5 @@ class ProjectsProvider with ChangeNotifier {
     }
   }
 }
+
+

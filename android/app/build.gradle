@@ -31,11 +31,29 @@ android {
         versionName flutter.versionName
     }
 
+    signingConfigs {
+        bmsRelease {
+            if (file('bms-release.jks').exists()) {
+                storeFile file('bms-release.jks')
+                storePassword System.getenv('BMS_STORE_PASSWORD')
+                keyAlias System.getenv('BMS_KEY_ALIAS')
+                keyPassword System.getenv('BMS_KEY_PASSWORD')
+            }
+        }
+    }
+
+    // All APK variants from a run share one version code so users can switch ABI.
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            output.versionCodeOverride = flutter.versionCode.toInteger()
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig signingConfigs.debug
+            signingConfig file('bms-release.jks').exists() ? signingConfigs.bmsRelease : signingConfigs.debug
         }
     }
 }

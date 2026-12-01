@@ -67,7 +67,7 @@ class _MainLayoutState extends State<MainLayout> {
             });
           },
           type: BottomNavigationBarType.fixed,
-          selectedItemColor: Theme.of(context).colorScheme.primary,
+          selectedItemColor: const Color(0xFF0D9488),
           unselectedItemColor: Colors.grey,
           items: const [
             BottomNavigationBarItem(
@@ -103,16 +103,6 @@ class _MainLayoutState extends State<MainLayout> {
       return FloatingActionButton(
         onPressed: () {
           _showMainActionSheet(context);
-        },
-        child: const Icon(Icons.add),
-      );
-    } else if (_currentIndex == 1) {
-      return FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const CreateProjectScreen()),
-          );
         },
         child: const Icon(Icons.add),
       );
@@ -168,3 +158,4 @@ class _MainLayoutState extends State<MainLayout> {
     );
   }
 }
+

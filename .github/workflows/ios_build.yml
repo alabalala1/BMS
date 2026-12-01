@@ -1,4 +1,4 @@
-name: Build Flutter Apps
+name: Build BMS Android
 
 on:
   push:
@@ -8,42 +8,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  # -------------------------
-  # JOB 1: iOS Build
-  # -------------------------
-  build-ios:
-    name: Build iOS IPA
-    runs-on: macos-latest
-
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
-          flutter-version: '3.44.0'
-
-      - name: Install Dependencies
-        run: flutter pub get
-
-      - name: Build iOS Unsigned and Package
-        run: |
-          flutter build ios --release --no-codesign
-          mkdir -p Payload
-          mv build/ios/iphoneos/Runner.app Payload/
-          zip -r -y -q app.ipa Payload
-
-      - name: Upload IPA Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: BMS-V2-iOS-${{ github.run_number }}
-          path: app.ipa
-
-  # -------------------------
-  # JOB 2: Android Build
-  # -------------------------
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
@@ -68,27 +32,54 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Check V2 login
+      - name: Restore release signing key
+        env:
+          KEYSTORE: ${{ secrets.BMS_KEYSTORE_BASE64 }}
         run: |
-          dart format lib/features/auth/screens/pin_screen.dart lib/core/theme/bms_design.dart
-          flutter analyze --no-pub --no-fatal-infos lib/features/auth/screens/pin_screen.dart lib/core/theme/bms_design.dart
+          if [ -n "$KEYSTORE" ]; then
+            printf '%s' "$KEYSTORE" | base64 --decode > android/app/bms-release.jks
+          else
+            echo "::warning::Release signing secrets are not configured. Preview uses an ephemeral debug key; future in-place updates are not guaranteed."
+          fi
+
+      - name: Check V2 screens
+        run: |
+          dart format lib/features/auth/screens/pin_screen.dart lib/core/theme/bms_design.dart lib/features/projects/screens/projects_screen.dart lib/features/projects/screens/project_create_sheet.dart lib/features/projects/models/project_model.dart lib/features/projects/providers/projects_provider.dart lib/core/layout/main_layout.dart
+          flutter analyze --no-pub --no-fatal-infos lib/features/auth/screens/pin_screen.dart lib/core/theme/bms_design.dart lib/features/projects/screens/projects_screen.dart lib/features/projects/screens/project_create_sheet.dart lib/features/projects/models/project_model.dart lib/features/projects/providers/projects_provider.dart lib/core/layout/main_layout.dart
+
+      - name: Check project data compatibility
+        run: flutter test --no-pub test/project_v2_model_test.dart
 
       # Keep the universal APK before the split build updates the output directory.
       - name: Build Android APKs
+        env:
+          BMS_STORE_PASSWORD: ${{ secrets.BMS_STORE_PASSWORD }}
+          BMS_KEY_PASSWORD: ${{ secrets.BMS_KEY_PASSWORD }}
+          BMS_KEY_ALIAS: ${{ secrets.BMS_KEY_ALIAS }}
         run: |
           mkdir -p dist/android
-          flutter build apk --release
+          BUILD_NUMBER=$((1000000 + GITHUB_RUN_NUMBER))
+          flutter build apk --release --build-number="$BUILD_NUMBER"
           cp build/app/outputs/flutter-apk/app-release.apk dist/android/BMS-V2-universal.apk
-          flutter build apk --release --split-per-abi
+          flutter build apk --release --split-per-abi --build-number="$BUILD_NUMBER"
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/android/BMS-V2-armeabi-v7a.apk
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/android/BMS-V2-arm64-v8a.apk
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk dist/android/BMS-V2-x86_64.apk
+
+      - name: Record APK identity and signatures
+        run: |
+          TOOLS=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1 | xargs dirname)
+          for apk in dist/android/*.apk; do
+            echo "=== $(basename "$apk") ===" >> dist/android/build-info.txt
+            "$TOOLS/aapt" dump badging "$apk" | grep -E "package:|sdkVersion:|targetSdkVersion:|native-code:" >> dist/android/build-info.txt
+            "$TOOLS/apksigner" verify --print-certs "$apk" >> dist/android/build-info.txt
+          done
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: BMS-V2-Android-APKs-${{ github.run_number }}
-          path: dist/android/*.apk
+          path: dist/android/
           if-no-files-found: error
 
 

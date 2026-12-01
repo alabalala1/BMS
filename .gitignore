@@ -45,3 +45,9 @@ app.*.map.json
 # Kotlin compiler
 .kotlin/
 android/.kotlin/
+
+# Private Android signing material
+*.jks
+*.keystore
+android/key.properties
+.signing/

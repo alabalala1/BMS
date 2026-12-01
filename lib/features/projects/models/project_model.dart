@@ -1,4 +1,5 @@
 class ProjectModel {
+  final double? budget;
   final String id;
   final String clientId;
   final String name;
@@ -12,6 +13,7 @@ class ProjectModel {
   final String? excludedDays;
 
   ProjectModel({
+    this.budget,
     required this.id,
     required this.clientId,
     required this.name,
@@ -27,6 +29,7 @@ class ProjectModel {
 
   Map<String, dynamic> toMap() {
     return {
+      'budget': budget,
       'id': id,
       'client_id': clientId,
       'name': name,
@@ -43,6 +46,7 @@ class ProjectModel {
 
   factory ProjectModel.fromMap(Map<String, dynamic> map) {
     return ProjectModel(
+      budget: (map['budget'] as num?)?.toDouble(),
       id: map['id'],
       clientId: map['client_id'],
       name: map['name'],
@@ -57,3 +61,4 @@ class ProjectModel {
     );
   }
 }
+
