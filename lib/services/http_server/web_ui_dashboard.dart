@@ -307,9 +307,19 @@ function shortDate(v){ if(!v) return '<span class="muted">—</span>'; const d=n
 
 async function api(path, opts){
   try{
-    const res = await fetch(path, opts||{});
+    let token = sessionStorage.getItem('bmsAccessToken');
+    if(!token){
+      token = window.prompt('أدخل رمز الوصول الظاهر في إعدادات التطبيق:');
+      if(!token) throw new Error('يلزم إدخال رمز الوصول لفتح بيانات النظام');
+      sessionStorage.setItem('bmsAccessToken', token.trim());
+      token = token.trim();
+    }
+    const requestOptions = opts||{};
+    requestOptions.headers = Object.assign({}, requestOptions.headers||{}, { 'Authorization': 'Bearer '+token });
+    const res = await fetch(path, requestOptions);
     const txt = await res.text();
     let data; try{ data = txt? JSON.parse(txt): null; }catch(_){ data = txt; }
+    if(res.status===401){ sessionStorage.removeItem('bmsAccessToken'); throw new Error('رمز الوصول غير صحيح؛ حدّث الصفحة وأدخل الرمز مجدداً'); }
     if(!res.ok){ throw new Error((data&&data.error)?data.error:('HTTP '+res.status)); }
     return data;
   }catch(e){ throw e; }

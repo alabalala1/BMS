@@ -22,6 +22,9 @@ class HttpServerProvider with ChangeNotifier {
   String? _serverAddress;
   String? get serverAddress => _serverAddress;
 
+  String? _accessToken;
+  String? get accessToken => _accessToken;
+
   HttpServerProvider() {
     _loadPreferences();
   }
@@ -72,6 +75,7 @@ class HttpServerProvider with ChangeNotifier {
         catalogProvider,
         memosProvider,
       );
+      _accessToken = _httpServer.accessToken;
       _isServerRunning = _httpServer.isRunning;
 
       if (_isWakelockEnabled) {
@@ -91,6 +95,7 @@ class HttpServerProvider with ChangeNotifier {
 
       _isServerRunning = false;
       _serverAddress = null;
+      _accessToken = null;
       notifyListeners();
     } catch (e) {
       debugPrint('Error stopping server: $e');

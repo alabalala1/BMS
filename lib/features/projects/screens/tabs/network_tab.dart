@@ -6,6 +6,7 @@ import '../../models/network_device.dart';
 import '../../../../core/database/database_helper.dart';
 import '../../services/network_report_service.dart';
 import 'device_form_dialog.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class NetworkTab extends StatefulWidget {
   final String projectId;
@@ -17,6 +18,8 @@ class NetworkTab extends StatefulWidget {
 }
 
 class _NetworkTabState extends State<NetworkTab> {
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static const String _passwordKeyPrefix = 'network_device_password_';
   List<NetworkDevice> allDevices = [];
   List<NetworkDevice> filteredDevices = [];
   bool isLoading = true;
@@ -42,7 +45,39 @@ class _NetworkTabState extends State<NetworkTab> {
     setState(() => isLoading = true);
     try {
       final maps = await DatabaseHelper.instance.getNetworkDevicesByProject(widget.projectId);
-      allDevices = maps.map((m) => NetworkDevice.fromMap(m)).toList();
+      allDevices = await Future.wait(maps.map((m) async {
+        final device = NetworkDevice.fromMap(m);
+        if (device.id == null) return device;
+
+        // Migrate legacy plaintext values on read, then remove them from SQLite.
+        final legacyPassword = m['password'] as String?;
+        var password = await _secureStorage.read(
+            key: '$_passwordKeyPrefix${device.id}');
+        if ((password == null || password.isEmpty) &&
+            legacyPassword != null && legacyPassword.isNotEmpty) {
+          password = legacyPassword;
+          await _secureStorage.write(
+              key: '$_passwordKeyPrefix${device.id}', value: password);
+          await DatabaseHelper.instance.updateNetworkDevice(
+              {...m, 'password': null});
+        }
+        return NetworkDevice(
+          id: device.id,
+          projectId: device.projectId,
+          ipAddress: device.ipAddress,
+          macAddress: device.macAddress,
+          name: device.name,
+          make: device.make,
+          model: device.model,
+          hostname: device.hostname,
+          type: device.type,
+          state: device.state,
+          firstSeen: device.firstSeen,
+          physicalLocation: device.physicalLocation,
+          username: device.username,
+          password: password,
+        );
+      }));
       _extractFilters();
       _applyFilters();
     } catch (e) {
@@ -149,6 +184,7 @@ class _NetworkTabState extends State<NetworkTab> {
       setState(() => isLoading = true);
       for (int id in selectedIds) {
         await DatabaseHelper.instance.deleteNetworkDevice(id);
+        await _secureStorage.delete(key: '$_passwordKeyPrefix$id');
       }
       selectedIds.clear();
       isSelectionMode = false;
@@ -163,10 +199,19 @@ class _NetworkTabState extends State<NetworkTab> {
     );
 
     if (result != null) {
+      int? deviceId = result.id;
       if (result.id == null) {
-        await DatabaseHelper.instance.insertNetworkDevice(result.toMap());
+        deviceId = await DatabaseHelper.instance.insertNetworkDevice(result.toMap());
       } else {
         await DatabaseHelper.instance.updateNetworkDevice(result.toMap());
+      }
+      if (deviceId != null) {
+        final secretKey = '$_passwordKeyPrefix$deviceId';
+        if (result.password == null || result.password!.isEmpty) {
+          await _secureStorage.delete(key: secretKey);
+        } else {
+          await _secureStorage.write(key: secretKey, value: result.password!);
+        }
       }
       await _loadDevices();
     }

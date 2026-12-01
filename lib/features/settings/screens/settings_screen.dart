@@ -1215,6 +1215,12 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         textAlign: TextAlign.center,
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'يتطلب رمز الوصول. الاتصال عبر HTTP غير مشفر؛ استخدم شبكة موثوقة فقط.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.deepOrange),
+                      ),
                       const SizedBox(height: 12),
                       SelectableText(
                         'http://${serverProvider.serverAddress}',
@@ -1225,6 +1231,26 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           letterSpacing: 1.2,
                         ),
                       ),
+                      if (serverProvider.accessToken != null) ...[
+                        const SizedBox(height: 16),
+                        const Text('رمز الوصول (أدخله في صفحة الويب):',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        SelectableText(serverProvider.accessToken!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontFamily: 'monospace')),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.copy),
+                          label: const Text('نسخ رمز الوصول'),
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: serverProvider.accessToken!));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('تم نسخ رمز الوصول')),
+                            );
+                          },
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       ElevatedButton.icon(
                         icon: const Icon(Icons.copy),

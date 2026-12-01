@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   static const String _pinKey = 'local_pin_code';
   static const String _biometricKey = 'biometric_enabled';
+  static const String _securePinKey = 'local_pin_code';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
   
   final LocalAuthentication _localAuth = LocalAuthentication();
   
@@ -50,7 +53,14 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _initAuth() async {
     final prefs = await SharedPreferences.getInstance();
-    final pin = prefs.getString(_pinKey);
+    var pin = await _secureStorage.read(key: _securePinKey);
+    // Move existing clear-text PINs out of SharedPreferences on upgrade.
+    final legacyPin = prefs.getString(_pinKey);
+    if (pin == null && legacyPin != null && legacyPin.isNotEmpty) {
+      await _secureStorage.write(key: _securePinKey, value: legacyPin);
+      await prefs.remove(_pinKey);
+      pin = legacyPin;
+    }
     _hasPinSet = pin != null && pin.isNotEmpty;
     
     try {
@@ -67,8 +77,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<bool> setPin(String newPin) async {
     if (newPin.length < 4) return false;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_pinKey, newPin);
+    await _secureStorage.write(key: _securePinKey, value: newPin);
     _hasPinSet = true;
     _isAuthenticated = true; // Auto login after setting PIN
     notifyListeners();
@@ -76,8 +85,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<bool> verifyPin(String enteredPin) async {
-    final prefs = await SharedPreferences.getInstance();
-    final storedPin = prefs.getString(_pinKey);
+    final storedPin = await _secureStorage.read(key: _securePinKey);
     
     if (storedPin == enteredPin) {
       _isAuthenticated = true;
@@ -123,6 +131,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> clearPin() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_pinKey);
+    await _secureStorage.delete(key: _securePinKey);
     await prefs.remove(_biometricKey);
     _hasPinSet = false;
     _isBiometricEnabled = false;

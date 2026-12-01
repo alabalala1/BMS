@@ -516,6 +516,7 @@ class ApiRouter {
         _str(b['transaction_id']),
         _str(b['notes']),
       );
+      await _treasuryProvider.fetchTransactions();
       return _ok({'success': true});
     } catch (e) {
       return _err(e);

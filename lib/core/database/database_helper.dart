@@ -3,18 +3,51 @@ import 'package:path/path.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
+  static bool _deviceSecretsMigrated = false;
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
   final Uuid uuid = const Uuid();
 
   DatabaseHelper._init();
 
   Future<Database> get database async {
-    if (_database != null) return _database!;
-    _database = await _initDB('my_bms_local_v3.db');
+    _database ??= await _initDB('my_bms_local_v3.db');
+    if (!_deviceSecretsMigrated) {
+      await _migrateLegacyDevicePasswords(_database!);
+      _deviceSecretsMigrated = true;
+    }
     return _database!;
+  }
+
+  Future<void> _migrateLegacyDevicePasswords(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(network_devices)');
+    if (!columns.any((column) => column['name'] == 'password')) return;
+
+    final devices = await db.query(
+      'network_devices',
+      columns: ['id', 'password'],
+      where: 'password IS NOT NULL AND password != ?',
+      whereArgs: [''],
+    );
+    for (final device in devices) {
+      final id = device['id'];
+      final password = device['password'] as String?;
+      if (id == null || password == null || password.isEmpty) continue;
+      await _secureStorage.write(
+        key: 'network_device_password_$id',
+        value: password,
+      );
+      await db.update(
+        'network_devices',
+        {'password': null},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    }
   }
 
   Future<Database> _initDB(String filePath) async {
@@ -420,6 +453,7 @@ class DatabaseHelper {
       await _database!.close();
       _database = null;
     }
+    _deviceSecretsMigrated = false;
     await deleteDatabase(path);
   }
 
@@ -529,6 +563,7 @@ class DatabaseHelper {
         await _database!.close();
         _database = null;
       }
+      _deviceSecretsMigrated = false;
 
       final dbFile = File(path);
       if (await dbFile.exists()) {
@@ -553,6 +588,7 @@ class DatabaseHelper {
         await _database!.close();
         _database = null;
       }
+      _deviceSecretsMigrated = false;
 
       final sourceFile = File(sourcePath);
       if (await sourceFile.exists()) {

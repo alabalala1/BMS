@@ -85,6 +85,9 @@ class InvoicesProvider with ChangeNotifier {
   }
 
   Future<void> addPayment(String invoiceId, double amount, String paymentMethod, String? transactionId, String? notes) async {
+    if (!amount.isFinite || amount <= 0) {
+      throw ArgumentError('يجب أن يكون مبلغ الدفعة أكبر من صفر');
+    }
     final payment = PaymentModel(
       id: _uuid.v4(),
       invoiceId: invoiceId,
@@ -100,42 +103,59 @@ class InvoicesProvider with ChangeNotifier {
       final db = await _dbHelper.database;
       
       await db.transaction((txn) async {
-        // Add the payment
-        await txn.insert('payments', payment.toMap());
-        
-        // Fetch all payments for this invoice to calculate total paid
-        final paymentsResult = await txn.query('payments', where: 'invoice_id = ?', whereArgs: [invoiceId]);
-        double totalPaid = 0.0;
-        for (var p in paymentsResult) {
-           final pAmount = p['amount'];
-           totalPaid += (pAmount as num).toDouble();
+        final invoiceRows = await txn.query(
+          'invoices', where: 'id = ?', whereArgs: [invoiceId],
+        );
+        if (invoiceRows.isEmpty) throw StateError('الفاتورة غير موجودة');
+        final invoiceTotal = (invoiceRows.first['total_amount'] as num).toDouble();
+
+        final paymentsResult = await txn.query(
+          'payments', where: 'invoice_id = ?', whereArgs: [invoiceId],
+        );
+        final totalPaid = paymentsResult.fold<double>(
+          0,
+          (sum, row) => sum + (row['amount'] as num).toDouble(),
+        );
+        final remaining = invoiceTotal - totalPaid;
+        if (remaining <= 0.005) throw StateError('الفاتورة مسددة بالكامل');
+        if (amount - remaining > 0.005) {
+          throw StateError('مبلغ الدفعة يتجاوز المتبقي (${remaining.toStringAsFixed(2)})');
         }
 
-        // Fetch invoice to check total amount
-        final invoiceResult = await txn.query('invoices', where: 'id = ?', whereArgs: [invoiceId]);
-        if (invoiceResult.isNotEmpty) {
-          final invoiceTotal = invoiceResult.first['total_amount'];
-          final iTotal = (invoiceTotal as num).toDouble();
-          
-          String newStatus = 'unpaid';
-          if (totalPaid >= iTotal) {
-            newStatus = 'paid';
-          } else if (totalPaid > 0) {
-            newStatus = 'partially_paid';
-          }
-          
-          await txn.update(
-            'invoices',
-            {'status': newStatus, 'sync_status': 'pending_update', 'updated_at': DateTime.now().toIso8601String()},
-            where: 'id = ?',
-            whereArgs: [invoiceId],
-          );
-        }
+        await txn.insert('payments', payment.toMap());
+        final updatedTotalPaid = totalPaid + amount;
+        final newStatus = updatedTotalPaid >= invoiceTotal - 0.005
+            ? 'paid'
+            : 'partially_paid';
+        final now = DateTime.now().toIso8601String();
+        await txn.update(
+          'invoices',
+          {'status': newStatus, 'sync_status': 'pending_update', 'updated_at': now},
+          where: 'id = ?',
+          whereArgs: [invoiceId],
+        );
+
+        final shortId = invoiceId.length > 8
+            ? invoiceId.substring(0, 8).toUpperCase()
+            : invoiceId.toUpperCase();
+        final reference = transactionId == null || transactionId.isEmpty
+            ? ''
+            : ' - مرجع: $transactionId';
+        await txn.insert('capital_log', {
+          'id': _uuid.v4(),
+          'amount': amount,
+          'transaction_type': 'deposit',
+          'description': 'دفعة من فاتورة INV-$shortId$reference',
+          'transaction_date': now,
+          'sync_status': 'pending_insert',
+          'updated_at': now,
+        });
       });
       
       await fetchInvoices();
     } catch (e) {
       debugPrint('Error adding payment: $e');
+      rethrow;
     }
   }
 

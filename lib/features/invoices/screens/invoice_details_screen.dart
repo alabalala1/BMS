@@ -430,7 +430,10 @@ class _InvoiceDetailsScreenState extends State<InvoiceDetailsScreen> {
     if (remaining < 0) remaining = 0;
     
     amountController.text = remaining.toStringAsFixed(2);
+    final paymentCurrency = Provider.of<SettingsProvider>(context, listen: false)
+        .getSetting('currency', 'SAR');
     String selectedMethod = 'cash';
+    bool isSavingPayment = false;
 
     showModalBottomSheet(
       context: context,
@@ -457,7 +460,7 @@ class _InvoiceDetailsScreenState extends State<InvoiceDetailsScreen> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                       labelText: 'المبلغ (المتبقي: ${remaining.toStringAsFixed(2)})',
-                      suffixText: displayCurrency,
+                      suffixText: paymentCurrency,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -502,15 +505,24 @@ class _InvoiceDetailsScreenState extends State<InvoiceDetailsScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: () async {
-                        if (amountController.text.isNotEmpty) {
-                          final amount = double.tryParse(amountController.text) ?? 0.0;
-                          if (amount > 0) {
+                      onPressed: isSavingPayment ? null : () async {
+                        final amount = double.tryParse(amountController.text);
+                        if (amount == null || !amount.isFinite || amount <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('أدخل مبلغاً صحيحاً أكبر من صفر')),
+                          );
+                          return;
+                        }
+                        if (amount - remaining > 0.005) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('المبلغ يتجاوز المتبقي ${remaining.toStringAsFixed(2)} $paymentCurrency')),
+                          );
+                          return;
+                        }
+                        setState(() => isSavingPayment = true);
+                        try {
                             final invoicesProvider = Provider.of<InvoicesProvider>(context, listen: false);
                             final treasuryProvider = Provider.of<TreasuryProvider>(context, listen: false);
-                            final navigator = Navigator.of(context);
-
-                            // 1. Add Payment to Invoice
                             await invoicesProvider.addPayment(
                               invoice.id, 
                               amount, 
@@ -519,17 +531,23 @@ class _InvoiceDetailsScreenState extends State<InvoiceDetailsScreen> {
                               notesController.text.trim()
                             );
                             
-                            // 2. Add Transaction to Treasury
-                            String shortId = invoice.id.length > 8 ? invoice.id.substring(0, 8).toUpperCase() : invoice.id.toUpperCase();
-                            String refStr = refController.text.trim().isNotEmpty ? ' - مرجع: ${refController.text.trim()}' : '';
-                            treasuryProvider.addTransaction(
-                              'deposit', 
-                              amount, 
-                              'دفعة من فاتورة INV-$shortId$refStr'
-                            );
-
-                            navigator.pop();
+                            // Invoice and cash-ledger rows are committed together in the provider.
+                            await treasuryProvider.fetchTransactions();
+                            if (!context.mounted) {
+                              if (mounted) _loadData();
+                              return;
+                            }
+                            setState(() => isSavingPayment = false);
+                            Navigator.of(context).pop();
                             _loadData(); // Refresh local payments and items
+                        } catch (e) {
+                          if (context.mounted) {
+                            setState(() => isSavingPayment = false);
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('تعذر حفظ الدفعة: $e')),
+                            );
                           }
                         }
                       },
@@ -539,7 +557,7 @@ class _InvoiceDetailsScreenState extends State<InvoiceDetailsScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      child: const Text('حفظ الدفعة وتحديث الخزينة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      child: Text(isSavingPayment ? 'جارٍ الحفظ…' : 'حفظ الدفعة وتحديث الخزينة', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -549,7 +567,11 @@ class _InvoiceDetailsScreenState extends State<InvoiceDetailsScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      amountController.dispose();
+      notesController.dispose();
+      refController.dispose();
+    });
   }
 
   void _showShareOptions() {

@@ -47,7 +47,7 @@ class NetworkDevice {
       'firstSeen': firstSeen,
       'physicalLocation': physicalLocation,
       'username': username,
-      'password': password,
+      // Passwords are stored in OS secure storage, never in the SQLite row.
     };
   }
 

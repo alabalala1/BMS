@@ -154,6 +154,7 @@ class _DeviceFormDialogState extends State<DeviceFormDialog> {
                   Expanded(
                     child: TextFormField(
                       controller: _passwordController,
+                      obscureText: true,
                       decoration: const InputDecoration(labelText: 'كلمة المرور', border: OutlineInputBorder(), prefixIcon: Icon(Icons.lock)),
                     ),
                   ),
