@@ -1,5 +1,7 @@
 class QuotationModel {
   final String id;
+  final String currency;
+  final String? quoteDate;
   final String projectId;
   final String status;
   final int isActive;
@@ -14,6 +16,7 @@ class QuotationModel {
 
   QuotationModel({
     required this.id,
+    this.currency = '', this.quoteDate,
     required this.projectId,
     this.status = 'draft',
     this.isActive = 1,
@@ -29,6 +32,7 @@ class QuotationModel {
     return {
       'id': id,
       'project_id': projectId,
+      'currency': currency, 'quote_date': quoteDate,
       'status': status,
       'is_active': isActive,
       'discount': discount,
@@ -43,6 +47,7 @@ class QuotationModel {
     return QuotationModel(
       id: map['id'],
       projectId: map['project_id'],
+      currency: map['currency'] ?? '', quoteDate: map['quote_date'],
       status: map['status'] ?? 'draft',
       isActive: map['is_active'] ?? 1,
       discount: map['discount'] is int ? (map['discount'] as int).toDouble() : (map['discount'] ?? 0.0),
@@ -62,6 +67,8 @@ class QuotationItemModel {
   final String quoteId;
   final String? catalogItemId;
   final String? customName;
+  final String unit;
+  final double itemDiscount;
   final double qty;
   final double unitCost;
   final double markupPercent;
@@ -75,6 +82,7 @@ class QuotationItemModel {
     required this.quoteId,
     this.catalogItemId,
     this.customName,
+    this.unit = 'حبة', this.itemDiscount = 0,
     required this.qty,
     required this.unitCost,
     this.markupPercent = 0.0,
@@ -85,7 +93,7 @@ class QuotationItemModel {
   });
   
   String get itemName => customName ?? 'عنصر غير محدد';
-  double get total => qty * unitPrice;
+  double get total => (qty * unitPrice - itemDiscount).clamp(0, double.infinity).toDouble();
   double get quantity => qty;
 
   Map<String, dynamic> toMap() {
@@ -94,7 +102,7 @@ class QuotationItemModel {
       'quote_id': quoteId,
       'catalog_item_id': catalogItemId,
       'custom_name': customName,
-      'qty': qty,
+      'qty': qty, 'unit': unit, 'item_discount': itemDiscount,
       'unit_cost': unitCost,
       'markup_percent': markupPercent,
       'unit_price': unitPrice,
@@ -108,6 +116,7 @@ class QuotationItemModel {
     return QuotationItemModel(
       id: map['id'],
       quoteId: map['quote_id'],
+      unit: map['unit'] ?? 'حبة', itemDiscount: (map['item_discount'] as num?)?.toDouble() ?? 0,
       catalogItemId: map['catalog_item_id'],
       customName: map['custom_name'],
       qty: map['qty'] is int ? (map['qty'] as int).toDouble() : map['qty'],
@@ -120,3 +129,4 @@ class QuotationItemModel {
     );
   }
 }
+

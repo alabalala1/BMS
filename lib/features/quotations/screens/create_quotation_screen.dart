@@ -1,786 +1,175 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/quotations_provider.dart';
-import '../models/quotation_model.dart';
-import '../../settings/providers/settings_provider.dart';
-import '../../projects/providers/projects_provider.dart';
-import '../../projects/models/project_model.dart';
 import '../../../core/database/database_helper.dart';
-import '../../inventory/providers/catalog_provider.dart';
+import '../../../core/widgets/bms_widgets.dart';
+import '../../../core/theme/bms_design.dart';
+import '../../projects/providers/projects_provider.dart';
 import '../../clients/providers/clients_provider.dart';
+import '../../settings/providers/settings_provider.dart';
+import '../models/quotation_model.dart';
+import '../providers/quotations_provider.dart';
 
 class CreateQuotationScreen extends StatefulWidget {
   final String? initialProjectId;
   final QuotationModel? existingQuotation;
   final List<QuotationItemModel>? existingItems;
-  /// لو true يُفتح بنمط نسخ: يعبّئ البيانات لكنه ينشئ عرض جديد (لا يعدّل الأصلي).
   final bool cloneAsNew;
-
-  const CreateQuotationScreen({
-    super.key,
-    this.initialProjectId,
-    this.existingQuotation,
-    this.existingItems,
-    this.cloneAsNew = false,
-  });
-
+  const CreateQuotationScreen({super.key, this.initialProjectId, this.existingQuotation, this.existingItems, this.cloneAsNew = false});
   @override
   State<CreateQuotationScreen> createState() => _CreateQuotationScreenState();
 }
-
 class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
-  int _currentStep = 0;
-  String get currency => Provider.of<SettingsProvider>(context, listen: false).getSetting('currency', 'USD');
-  ProjectModel? _selectedProject;
-  final List<QuotationItemModel> _items = [];
-  
-  final _discountController = TextEditingController(text: '0');
-  final _notesController = TextEditingController();
-
-  bool get _isEditMode => widget.existingQuotation != null && !widget.cloneAsNew;
-
+  int _step = 0;
+  String? _projectId;
+  String _currency = 'USD';
+  DateTime _date = DateTime.now();
+  final _discount = TextEditingController(text: '0'), _notes = TextEditingController();
+  List<QuotationItemModel> _items = [];
+  bool _loading = true, _saving = false;
+  String? _error;
+  bool get _edit => widget.existingQuotation != null && !widget.cloneAsNew;
+  double get _subtotal => _items.fold(0, (sum, i) => sum + i.total);
+  double get _discountAmount => double.tryParse(_discount.text) ?? 0;
+  double get _total => (_subtotal - _discountAmount).clamp(0, double.infinity).toDouble();
   @override
   void initState() {
     super.initState();
-    
-    if (_isEditMode) {
-      _discountController.text = widget.existingQuotation!.discount.toString();
-      _notesController.text = widget.existingQuotation!.notes ?? '';
-      if (widget.existingItems != null) {
-        _items.addAll(widget.existingItems!);
-      }
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final provider = Provider.of<ProjectsProvider>(context, listen: false);
-      provider.fetchProjects().then((_) {
-        final targetProjectId = widget.existingQuotation?.projectId ?? widget.initialProjectId;
-        if (targetProjectId != null) {
-          try {
-            final proj = provider.projects.firstWhere((p) => p.id == targetProjectId);
-            setState(() {
-              _selectedProject = proj;
-              _currentStep = 1; // Skip project selection step
-            });
-          } catch (e) {
-            // Project not found, ignore
-          }
-        }
-      });
-    });
-    
-    _discountController.addListener(() {
-      setState(() {}); // Rebuild to update totals when discount changes
-    });
+    _discount.addListener(_changed);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
-
-  @override
-  void dispose() {
-    _discountController.dispose();
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  double get _subtotal {
-    return _items.fold(0.0, (sum, item) => sum + item.total);
-  }
-
-  double get _discount {
-    return double.tryParse(_discountController.text) ?? 0.0;
-  }
-
-  double get _grandTotal {
-    double total = _subtotal - _discount;
-    return total < 0 ? 0 : total;
-  }
-
-  void _saveQuotation() async {
-    if (_selectedProject == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرجاء اختيار مشروع')));
-      return;
-    }
-    if (_items.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرجاء إضافة بند واحد على الأقل')));
-      return;
-    }
-
-    if (_isEditMode) {
-      await Provider.of<QuotationsProvider>(context, listen: false).updateQuotation(
-        widget.existingQuotation!.id,
-        _selectedProject!.id,
-        _grandTotal,
-        _discount,
-        'draft', // Force status back to draft when edited
-        _notesController.text.trim(),
-        _items,
-      );
-    } else {
-      await Provider.of<QuotationsProvider>(context, listen: false).addQuotation(
-        _selectedProject!.id,
-        _grandTotal,
-        _discount,
-        'draft',
-        _notesController.text.trim(),
-        _items,
-      );
-    }
-
-    if (mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_isEditMode ? 'تم تعديل عرض السعر بنجاح' : 'تم حفظ عرض السعر بنجاح')));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-        appBar: AppBar(
-        title: Text(
-          widget.cloneAsNew ? 'نسخ عرض سعر' : (_isEditMode ? 'تعديل عرض سعر' : 'إنشاء عرض سعر'),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: Stepper(
-        type: StepperType.horizontal,
-        currentStep: _currentStep,
-        onStepContinue: () {
-          if (_currentStep == 0 && _selectedProject == null) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرجاء اختيار مشروع')));
-            return;
-          }
-          if (_currentStep == 1 && _items.isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرجاء إضافة بند واحد على الأقل')));
-            return;
-          }
-
-          if (_currentStep < 2) {
-            setState(() => _currentStep += 1);
-          } else {
-            _saveQuotation();
-          }
-        },
-        onStepCancel: () {
-          if (_currentStep > 0) {
-            setState(() => _currentStep -= 1);
-          }
-        },
-        controlsBuilder: (context, details) {
-          final isLastStep = _currentStep == 2;
-          return Padding(
-            padding: const EdgeInsets.only(top: 24.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: details.onStepContinue,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: Text(isLastStep ? 'حفظ وإصدار' : 'التالي', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  ),
-                ),
-                if (_currentStep > 0) ...[
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: details.onStepCancel,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('السابق', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
-        steps: [
-          Step(
-            title: const Text('المشروع'),
-            content: _buildProjectSelectionStep(),
-            isActive: _currentStep >= 0,
-            state: _currentStep > 0 ? StepState.complete : StepState.indexed,
-          ),
-          Step(
-            title: const Text('البنود'),
-            content: _buildItemsStep(),
-            isActive: _currentStep >= 1,
-            state: _currentStep > 1 ? StepState.complete : StepState.indexed,
-          ),
-          Step(
-            title: const Text('الملخص'),
-            content: _buildSummaryStep(),
-            isActive: _currentStep >= 2,
-          ),
-        ],
-      ),
-      ),
-    );
-  }
-
-  Widget _buildProjectSelectionStep() {
-    return Consumer2<ProjectsProvider, ClientsProvider>(
-      builder: (context, projectProvider, clientProvider, child) {
-        if (projectProvider.isLoading) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (projectProvider.projects.isEmpty) {
-          return const Center(child: Text('لا توجد مشاريع. أضف مشروعاً أولاً.'));
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('اختر المشروع المراد إصدار العرض له:', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            ...projectProvider.projects.map((project) {
-              final isSelected = _selectedProject?.id == project.id;
-              
-              // Get client name
-              String clientName = project.clientId;
-              try {
-                final client = clientProvider.clients.firstWhere((c) => c.id == project.clientId);
-                clientName = client.name;
-              } catch (_) {}
-              return InkWell(
-                onTap: () {
-                  setState(() => _selectedProject = project);
-                },
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: isSelected ? Colors.blue : Colors.grey.shade300, width: isSelected ? 2 : 1),
-                    borderRadius: BorderRadius.circular(8),
-                    color: isSelected ? Colors.blue.shade50 : Colors.white,
-                  ),
-                  child: ListTile(
-                    title: Text(project.name, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                    subtitle: Text('العميل: $clientName'),
-                    trailing: isSelected ? const Icon(Icons.check_circle, color: Colors.blue) : null,
-                  ),
-                ),
-              );
-            }),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildItemsStep() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('بنود العرض', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            TextButton.icon(
-              onPressed: _showAddItemModal,
-              icon: const Icon(Icons.add),
-              label: const Text('إضافة بند'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (_items.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16.0),
-            child: Center(child: Text('لم يتم إضافة بنود بعد.', style: TextStyle(color: Colors.grey))),
-          ),
-        ..._items.asMap().entries.map((entry) {
-          int index = entry.key;
-          QuotationItemModel item = entry.value;
-          return Card(
-            elevation: 1,
-            margin: const EdgeInsets.only(bottom: 8),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            child: Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(child: Text(item.itemName, style: const TextStyle(fontWeight: FontWeight.bold))),
-                      IconButton(
-                        icon: const Icon(Icons.edit_outlined, color: Colors.blue, size: 20),
-                        tooltip: 'تعديل البند',
-                        onPressed: () {
-                          _showAddItemModal(editingItem: item, editingIndex: index);
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
-                        tooltip: 'حذف البند',
-                        onPressed: () {
-                          setState(() {
-                            _items.removeAt(index);
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                  const Divider(),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(child: _buildItemDetail('الكمية', item.quantity.toString())),
-                      Expanded(child: _buildItemDetail('التكلفة', item.unitCost.toStringAsFixed(2))),
-                      Expanded(child: _buildItemDetail('هامش %', item.markupPercent.toStringAsFixed(2))),
-                      Expanded(child: _buildItemDetail('سعر الوحدة', item.unitPrice.toStringAsFixed(2))),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      _buildItemDetail('الإجمالي', item.total.toStringAsFixed(2), isTotal: true),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
-        if (_items.isNotEmpty) ...[
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('إجمالي البنود:', style: TextStyle(fontWeight: FontWeight.bold)),
-                Text('${_subtotal.toStringAsFixed(2)} $currency', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue)),
-              ],
-            ),
-          ),
-        ]
-      ],
-    );
-  }
-
-  void _showAddItemModal({QuotationItemModel? editingItem, int? editingIndex}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) {
-        return SafeArea(
-          bottom: true,
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom,
-            ),
-            child: _AddItemModal(
-              editingItem: editingItem,
-              editingIndex: editingIndex,
-              onAdd: (item) {
-                setState(() {
-                  _items.add(item);
-                });
-              },
-              onEdit: (index, item) {
-                setState(() {
-                  _items[index] = item;
-                });
-              },
-            ),
-          ),
-        );
-      }
-    );
-  }
-
-  Widget _buildItemDetail(String label, String value, {bool isTotal = false}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: isTotal ? Colors.blue : Colors.black87,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSummaryStep() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('الخصم والملاحظات', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _discountController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: 'قيمة الخصم العام',
-            suffixText: currency,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _notesController,
-          maxLines: 3,
-          decoration: InputDecoration(
-            labelText: 'شروط وملاحظات العرض',
-            alignLabelWithHint: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.blue.shade50,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('المجموع:'),
-                  Text('${_subtotal.toStringAsFixed(2)} $currency', style: const TextStyle(fontWeight: FontWeight.bold)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('الخصم:'),
-                  Text('${_discount.toStringAsFixed(2)} $currency', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
-                ],
-              ),
-              const Divider(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('الإجمالي النهائي:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  Text('${_grandTotal.toStringAsFixed(2)} $currency', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.blue)),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _AddItemModal extends StatefulWidget {
-  final Function(QuotationItemModel) onAdd;
-  // دعم وضع التعديل: إن مُرّر editingItem تُعبأ الحقول ببياناته ويصبح الزر "تعديل"
-  final QuotationItemModel? editingItem;
-  final int? editingIndex;
-  final Function(int index, QuotationItemModel item)? onEdit;
-
-  const _AddItemModal({
-    required this.onAdd,
-    this.editingItem,
-    this.editingIndex,
-    this.onEdit,
-  });
-
-  @override
-  State<_AddItemModal> createState() => _AddItemModalState();
-}
-
-class _AddItemModalState extends State<_AddItemModal> {
-  final _nameCtrl = TextEditingController();
-  final _qtyCtrl = TextEditingController(text: '1');
-  final _costCtrl = TextEditingController();
-  final _marginCtrl = TextEditingController();
-  final _priceCtrl = TextEditingController();
-
-  List<Map<String, dynamic>> _catalogItems = [];
-  Map<String, dynamic>? _selectedCatalogItem;
-  bool _isLoadingCatalog = true;
-  TextEditingController? _searchCtrl;
-
-  // هل نحن في وضع التعديل؟ (يُحسب مرة في initState)
-  late final bool _isEditing;
-
-  @override
-  void initState() {
-    super.initState();
-    _isEditing = widget.editingItem != null;
-
-    // إن كنا نعدّل بنداً موجوداً نعبّئ الحقول ببياناته مسبقاً.
-    if (_isEditing) {
-      final item = widget.editingItem!;
-      _nameCtrl.text = item.customName ?? '';
-      _qtyCtrl.text = item.quantity.toString();
-      _costCtrl.text = item.unitCost.toStringAsFixed(2);
-      _marginCtrl.text = item.markupPercent.toStringAsFixed(2);
-      _priceCtrl.text = item.unitPrice.toStringAsFixed(2);
-      // الحفاظ على رابط الكتالوج إن وُجد حتى لا يُعاد إنشاؤه كعنصر جديد.
-      if (item.catalogItemId != null && item.catalogItemId!.isNotEmpty) {
-        _selectedCatalogItem = {'id': item.catalogItemId, 'name': item.customName ?? ''};
-      }
-    }
-
-    _fetchCatalogItems();
-
-    _costCtrl.addListener(_onCostOrMarginChanged);
-    _marginCtrl.addListener(_onCostOrMarginChanged);
-    _priceCtrl.addListener(_onPriceChanged);
-  }
-
-  Future<void> _fetchCatalogItems() async {
+  void _changed() { if (mounted) setState(() {}); }
+  Future<void> _load() async {
     try {
-      final db = await DatabaseHelper.instance.database;
-      final items = await db.query('catalog_items');
-      setState(() {
-        _catalogItems = items;
-        _isLoadingCatalog = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isLoadingCatalog = false;
-      });
-    }
+      final projects = context.read<ProjectsProvider>(), clients = context.read<ClientsProvider>(), quotes = context.read<QuotationsProvider>();
+      _currency = context.read<SettingsProvider>().getSetting('currency', 'USD');
+      await Future.wait([projects.fetchProjects(), clients.fetchClients()]);
+      final q = widget.existingQuotation;
+      if (q != null) {
+        _items = widget.existingItems ?? await quotes.getQuotationItems(q.id);
+        _discount.text = '${q.discount}'; _notes.text = q.notes ?? '';
+        _currency = q.currency.isEmpty ? _currency : q.currency;
+        _date = widget.cloneAsNew ? DateTime.now() : DateTime.tryParse(q.quoteDate ?? q.createdAt ?? '') ?? DateTime.now();
+      }
+      _projectId = q?.projectId ?? widget.initialProjectId;
+      if (mounted) setState(() => _loading = false);
+    } catch (_) { if (mounted) setState(() { _loading = false; _error = 'تعذر تحميل البيانات'; }); }
   }
-
-  bool _isUpdatingFromListener = false;
-
-  void _onCostOrMarginChanged() {
-    if (_isUpdatingFromListener) return;
-    
-    final cost = double.tryParse(_costCtrl.text) ?? 0.0;
-    final margin = double.tryParse(_marginCtrl.text) ?? 0.0;
-    
-    if (cost > 0) {
-      final price = cost + (cost * margin / 100);
-      _isUpdatingFromListener = true;
-      _priceCtrl.text = price.toStringAsFixed(2);
-      _isUpdatingFromListener = false;
-    }
-  }
-
-  void _onPriceChanged() {
-    if (_isUpdatingFromListener) return;
-    
-    final cost = double.tryParse(_costCtrl.text) ?? 0.0;
-    final price = double.tryParse(_priceCtrl.text) ?? 0.0;
-    
-    if (cost > 0 && price > 0) {
-      final margin = ((price - cost) / cost) * 100;
-      _isUpdatingFromListener = true;
-      _marginCtrl.text = margin.toStringAsFixed(2);
-      _isUpdatingFromListener = false;
-    }
-  }
-
   @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _qtyCtrl.dispose();
-    _costCtrl.dispose();
-    _marginCtrl.dispose();
-    _priceCtrl.dispose();
-    super.dispose();
+  void dispose() { _discount.dispose(); _notes.dispose(); super.dispose(); }
+  void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  Future<void> _next() async {
+    if (_projectId == null) { _message('اختر المشروع والعميل'); return; }
+    if (_step == 1 && _items.isEmpty) { _message('أضف بنداً واحداً على الأقل'); return; }
+    if (_step < 2) { setState(() => _step++); return; }
+    final discount = double.tryParse(_discount.text);
+    if (discount == null || !discount.isFinite || discount < 0 || discount > _subtotal) { _message('أدخل خصماً بين صفر وإجمالي البنود'); return; }
+    setState(() => _saving = true);
+    try {
+      final provider = context.read<QuotationsProvider>();
+      if (_edit) {
+        await provider.updateQuotation(widget.existingQuotation!.id, _projectId!, _total, discount, 'draft', _notes.text.trim(), _items, currency: _currency, quoteDate: _date.toIso8601String());
+      } else {
+        await provider.addQuotation(_projectId!, _total, discount, 'draft', _notes.text.trim(), _items, currency: _currency, quoteDate: _date.toIso8601String());
+      }
+      if (mounted) { _message('تم حفظ العرض'); Navigator.pop(context); }
+    } catch (_) { if (mounted) _message('تعذر حفظ العرض، حاول مجدداً'); }
+    finally { if (mounted) setState(() => _saving = false); }
   }
-
+  Future<void> _item([int? index]) async {
+    final result = await showModalBottomSheet<QuotationItemModel>(context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+      builder: (_) => QuotationItemSheet(item: index == null ? null : _items[index]));
+    if (result != null && mounted) setState(() { if (index == null) { _items.add(result); } else { _items[index] = result; } });
+  }
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 16, top: 24, bottom: 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _isEditing ? 'تعديل البند' : 'إضافة بند',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          
-          if (_isLoadingCatalog)
-            const Center(child: CircularProgressIndicator())
-          else
-            Autocomplete<Map<String, dynamic>>(
-              optionsBuilder: (TextEditingValue textEditingValue) {
-                if (textEditingValue.text.isEmpty) {
-                  return const Iterable<Map<String, dynamic>>.empty();
-                }
-                return _catalogItems.where((item) {
-                  return item['name'].toString().toLowerCase().contains(textEditingValue.text.toLowerCase());
-                });
-              },
-              displayStringForOption: (option) => option['name'] as String,
-              onSelected: (option) {
-                setState(() {
-                  _selectedCatalogItem = option;
-                  _nameCtrl.text = option['name'];
-                  _costCtrl.text = (option['current_price'] ?? 0).toString();
-                  // Re-trigger calculation
-                  _onCostOrMarginChanged();
-                });
-              },
-              fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
-                if (_searchCtrl != controller) {
-                   _searchCtrl = controller;
-                   _searchCtrl!.addListener(() {
-                     _nameCtrl.text = _searchCtrl!.text;
-                     // Reset selected item if user modifies the text manually after selecting
-                     if (_selectedCatalogItem != null && _selectedCatalogItem!['name'] != _searchCtrl!.text) {
-                       _selectedCatalogItem = null;
-                     }
-                   });
-                }
-                return TextField(
-                  controller: controller,
-                  focusNode: focusNode,
-                  onEditingComplete: onEditingComplete,
-                  decoration: InputDecoration(
-                    labelText: 'اسم البند (بحث في الكتالوج أو اسم مخصص)',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    suffixIcon: const Icon(Icons.search),
-                  ),
-                );
-              },
-            ),
-          
-          const SizedBox(height: 16),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _qtyCtrl, 
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true), 
-                  decoration: InputDecoration(
-                    labelText: 'الكمية',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  )
-                )
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: TextField(
-                  controller: _costCtrl, 
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true), 
-                  decoration: InputDecoration(
-                    labelText: 'التكلفة',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  )
-                )
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _marginCtrl, 
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true), 
-                  decoration: InputDecoration(
-                    labelText: 'هامش الربح %',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  )
-                )
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: TextField(
-                  controller: _priceCtrl, 
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true), 
-                  decoration: InputDecoration(
-                    labelText: 'سعر البيع',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  )
-                )
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () async {
-                if (_nameCtrl.text.isNotEmpty && _priceCtrl.text.isNotEmpty) {
-                  final qty = double.tryParse(_qtyCtrl.text) ?? 1.0;
-                  final cost = double.tryParse(_costCtrl.text) ?? 0.0;
-                  final margin = double.tryParse(_marginCtrl.text) ?? 0.0;
-                  final price = double.tryParse(_priceCtrl.text) ?? 0.0;
-
-                  String? catalogId = _selectedCatalogItem?['id']?.toString();
-
-                  // في وضع التعديل نحتفظ بمعرّف الكتالوج الأصلي إن لم يُغيّر الاسم.
-                  if (_isEditing && catalogId == null && widget.editingItem!.catalogItemId != null && widget.editingItem!.catalogItemId!.isNotEmpty) {
-                    catalogId = widget.editingItem!.catalogItemId;
-                  }
-
-                  if (catalogId == null) {
-                    // Auto-add to catalog
-                    final catalogProv = Provider.of<CatalogProvider>(context, listen: false);
-                    catalogId = await catalogProv.addItem(
-                      'عام', // default category
-                      _nameCtrl.text.trim(),
-                      'حبه', // default unit
-                      null,  // no description
-                      cost,
-                    );
-                  }
-
-                  if (!context.mounted) return;
-
-                  final builtItem = QuotationItemModel(
-                    id: _isEditing ? widget.editingItem!.id : '',
-                    quoteId: _isEditing ? widget.editingItem!.quoteId : '',
-                    catalogItemId: catalogId,
-                    customName: _nameCtrl.text.trim(),
-                    qty: qty,
-                    unitCost: cost,
-                    markupPercent: margin,
-                    unitPrice: price,
-                  );
-
-                  if (_isEditing && widget.onEdit != null) {
-                    widget.onEdit!(widget.editingIndex!, builtItem);
-                  } else {
-                    widget.onAdd(builtItem);
-                  }
-
-                  Navigator.pop(context);
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('الرجاء إدخال اسم البند وسعر البيع')),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: Text(
-                _isEditing ? 'حفظ التعديل' : 'إضافة',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-            ),
-          ),
-        ],
-      ),
+    final projects = context.watch<ProjectsProvider>().projects;
+    final clients = context.watch<ClientsProvider>().clients;
+    String clientName(String id) { for (final c in clients) { if (c.id == id) return c.name; } return 'عميل غير متاح'; }
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.cloneAsNew ? 'نسخ عرض سعر' : _edit ? 'تعديل عرض سعر' : 'إنشاء عرض سعر'), actions: [Padding(padding: const EdgeInsets.all(12), child: BmsBadge('خطوة ${_step+1} من 3'))]),
+      body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? Center(child: TextButton(onPressed: _load, child: Text(_error!))) : Column(children: [
+        Padding(padding: const EdgeInsets.all(16), child: Row(children: List.generate(3, (i) => Expanded(child: InkWell(onTap: _saving ? null : () { if (i <= _step) setState(() => _step = i); }, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          CircleAvatar(radius: 14, backgroundColor: i <= _step ? BmsDesign.primary : Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: i < _step ? const Icon(Icons.check, color: Colors.white, size: 16) : Text('${i+1}', style: TextStyle(color: i == _step ? Colors.white : null, fontSize: 12))),
+          const SizedBox(width: 6), Flexible(child: Text(['البيانات','البنود','التفاصيل'][i], style: const TextStyle(fontSize: 12))),
+        ])))))),
+        Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
+          if (_step == 0) BmsCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            DropdownButtonFormField<String>(initialValue: projects.any((p) => p.id == _projectId) ? _projectId : null, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'المشروع / العميل'), items: projects.map((p) => DropdownMenuItem(value: p.id, child: Text('${p.name} • ${clientName(p.clientId)}', overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => setState(() => _projectId = v)),
+            if (projects.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('أضف مشروعاً وعميلاً قبل إنشاء العرض')),
+            const SizedBox(height: 16), OutlinedButton.icon(icon: const Icon(Icons.event), label: Text('تاريخ العرض: ${_date.toIso8601String().split('T').first}'), onPressed: () async {
+              final date = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2000), lastDate: DateTime(2100));
+              if (date != null && mounted) setState(() => _date = date);
+            }), const SizedBox(height: 16),
+            DropdownButtonFormField<String>(initialValue: _currency, decoration: const InputDecoration(labelText: 'العملة'), items: {...['USD','SAR','YER'], _currency}.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) => setState(() => _currency = v!)),
+            const SizedBox(height: 8), const Text('اختيار عملة التسعير لا يحوّل مبالغ البنود تلقائياً.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+          ])),
+          if (_step == 1) ...[
+            Row(children: [const Expanded(child: Text('بنود العرض', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18))), TextButton.icon(onPressed: () => _item(), icon: const Icon(Icons.add), label: const Text('إضافة بند'))]),
+            if (_items.isEmpty) const BmsCard(child: Padding(padding: EdgeInsets.all(32), child: Center(child: Text('لم يتم إضافة بنود بعد')))),
+            ..._items.asMap().entries.map((e) => BmsCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [Expanded(child: Text(e.value.itemName, style: const TextStyle(fontWeight: FontWeight.w800))), IconButton(tooltip: 'تعديل', onPressed: () => _item(e.key), icon: const Icon(Icons.edit_outlined)), IconButton(tooltip: 'حذف', onPressed: () => setState(() => _items.removeAt(e.key)), icon: const Icon(Icons.delete_outline, color: Color(0xFFF43F5E)))]),
+              Text('${e.value.qty} ${e.value.unit} × ${e.value.unitPrice.toStringAsFixed(2)} $_currency'),
+              if (e.value.itemDiscount > 0) Text('خصم البند: ${e.value.itemDiscount.toStringAsFixed(2)} $_currency'),
+              Align(alignment: AlignmentDirectional.centerEnd, child: BmsBadge('${e.value.total.toStringAsFixed(2)} $_currency')),
+            ]))),
+          ],
+          if (_step == 2) ...[
+            BmsCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('الخصم والملاحظات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)), const SizedBox(height: 16),
+              TextField(controller: _discount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'الخصم الإضافي', suffixText: _currency)),
+              const SizedBox(height: 16), TextField(controller: _notes, maxLines: 4, decoration: const InputDecoration(labelText: 'شروط وملاحظات العرض')),
+            ])),
+            BmsCard(child: Column(children: [bmsAmountRow('المجموع', '${_subtotal.toStringAsFixed(2)} $_currency'), bmsAmountRow('الخصم', '${_discountAmount.toStringAsFixed(2)} $_currency', color: const Color(0xFFF43F5E)), const Divider(), bmsAmountRow('الإجمالي النهائي', '${_total.toStringAsFixed(2)} $_currency', color: BmsDesign.primary)])),
+          ],
+        ])),
+      ]),
+      bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
+        Expanded(child: OutlinedButton(onPressed: _step == 0 || _saving ? null : () => setState(() => _step--), child: const Text('السابق'))), const SizedBox(width: 12),
+        Expanded(child: FilledButton(onPressed: _saving || _loading ? null : _next, child: Text(_saving ? 'جارٍ الحفظ...' : _step == 2 ? 'حفظ العرض' : 'التالي'))),
+      ]))),
     );
   }
+}
+
+class QuotationItemSheet extends StatefulWidget {
+  final QuotationItemModel? item;
+  const QuotationItemSheet({super.key, this.item});
+  @override
+  State<QuotationItemSheet> createState() => _QuotationItemSheetState();
+}
+class _QuotationItemSheetState extends State<QuotationItemSheet> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _name, _qty, _price, _cost, _unit, _discount;
+  List<Map<String,dynamic>> _catalog = [];
+  String? _catalogId;
+  @override
+  void initState() {
+    super.initState(); final i = widget.item;
+    _name = TextEditingController(text: i?.itemName ?? ''); _qty = TextEditingController(text: '${i?.qty ?? 1}'); _price = TextEditingController(text: '${i?.unitPrice ?? 0}');
+    _cost = TextEditingController(text: '${i?.unitCost ?? 0}'); _unit = TextEditingController(text: i?.unit ?? 'حبة'); _discount = TextEditingController(text: '${i?.itemDiscount ?? 0}'); _catalogId = i?.catalogItemId;
+    _loadCatalog();
+  }
+  Future<void> _loadCatalog() async { try { final db = await DatabaseHelper.instance.database; final rows = await db.query('catalog_items'); if (mounted) setState(() => _catalog = rows); } catch (_) {} }
+  @override
+  void dispose() { for (final c in [_name,_qty,_price,_cost,_unit,_discount]) { c.dispose(); } super.dispose(); }
+  Widget _number(TextEditingController c, String label, {bool positive = false}) => TextFormField(controller: c, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: label), validator: (v) { final n = double.tryParse(v ?? ''); return n == null || !n.isFinite || n < 0 || (positive && n == 0) ? 'قيمة غير صحيحة' : null; });
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(padding: EdgeInsets.fromLTRB(24,0,24,MediaQuery.viewInsetsOf(context).bottom+24), child: Form(key: _form, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Text(widget.item == null ? 'إضافة بند' : 'تعديل البند', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)), const SizedBox(height: 16),
+    Autocomplete<Map<String,dynamic>>(initialValue: TextEditingValue(text: _name.text), optionsBuilder: (v) => v.text.trim().isEmpty ? const Iterable<Map<String,dynamic>>.empty() : _catalog.where((r) => (r['name'] as String).toLowerCase().contains(v.text.toLowerCase())),
+      displayStringForOption: (r) => r['name'] as String, onSelected: (r) { _name.text = r['name'] as String; _catalogId = r['id'] as String; _cost.text = '${r['current_price'] ?? 0}'; _unit.text = r['unit'] as String? ?? 'حبة'; },
+      fieldViewBuilder: (context, controller, focus, submit) => TextFormField(controller: controller, focusNode: focus, onChanged: (v) { _name.text = v; _catalogId = null; }, decoration: const InputDecoration(labelText: 'اسم الصنف أو ابحث في المخزن', prefixIcon: Icon(Icons.search)), validator: (v) => v == null || v.trim().isEmpty ? 'أدخل اسم الصنف' : null)),
+    const SizedBox(height: 16), Row(children: [Expanded(child: _number(_qty,'الكمية',positive:true)), const SizedBox(width:12), Expanded(child: _number(_price,'سعر الوحدة'))]),
+    const SizedBox(height: 16), Row(children: [Expanded(child: TextFormField(controller: _unit, decoration: const InputDecoration(labelText: 'الوحدة'))), const SizedBox(width:12), Expanded(child: _number(_discount,'خصم الصنف (مبلغ)'))]),
+    const SizedBox(height:16), _number(_cost,'التكلفة الداخلية للوحدة'), const SizedBox(height:20),
+    FilledButton(onPressed: () {
+      if (!_form.currentState!.validate()) return;
+      final qty = double.parse(_qty.text), price = double.parse(_price.text), cost = double.parse(_cost.text), discount = double.parse(_discount.text);
+      if (discount > qty * price) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('خصم الصنف يتجاوز قيمته'))); return; }
+      Navigator.pop(context, QuotationItemModel(id: widget.item?.id ?? '', quoteId: widget.item?.quoteId ?? '', customName: _name.text.trim(), catalogItemId: _catalogId, qty: qty, unitPrice: price, unitCost: cost, unit: _unit.text.trim(), itemDiscount: discount, markupPercent: cost > 0 ? (price/cost-1)*100 : 0));
+    }, child: Text(widget.item == null ? 'إضافة' : 'حفظ التعديل')),
+  ])));
 }

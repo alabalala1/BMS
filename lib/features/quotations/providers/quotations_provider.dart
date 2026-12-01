@@ -21,7 +21,7 @@ class QuotationsProvider with ChangeNotifier {
       final db = await _dbHelper.database;
       final List<Map<String, dynamic>> maps = await db.rawQuery('''
         SELECT q.*, 
-               COALESCE((SELECT SUM(qi.qty * qi.unit_price) FROM quote_items qi WHERE qi.quote_id = q.id), 0) as calculated_total
+               MAX(0, COALESCE((SELECT SUM(MAX(0, qi.qty * qi.unit_price - qi.item_discount)) FROM quote_items qi WHERE qi.quote_id = q.id), 0) - q.discount) as calculated_total
         FROM quotes q
         ORDER BY q.created_at DESC
       ''');
@@ -37,10 +37,10 @@ class QuotationsProvider with ChangeNotifier {
     }
   }
 
-  Future<void> addQuotation(String projectId, double totalAmount, double discount, String status, String? notes, List<QuotationItemModel> items) async {
+  Future<void> addQuotation(String projectId, double totalAmount, double discount, String status, String? notes, List<QuotationItemModel> items, {String currency = '', String? quoteDate}) async {
     final quotation = QuotationModel(
       id: _uuid.v4(),
-      projectId: projectId,
+      projectId: projectId, currency: currency, quoteDate: quoteDate,
       discount: discount,
       status: status,
       notes: notes,
@@ -62,7 +62,7 @@ class QuotationsProvider with ChangeNotifier {
             quoteId: quotation.id,
             catalogItemId: item.catalogItemId,
             customName: item.customName ?? item.itemName,
-            qty: item.qty,
+            qty: item.qty, unit: item.unit, itemDiscount: item.itemDiscount,
             unitCost: item.unitCost,
             markupPercent: item.markupPercent,
             unitPrice: item.unitPrice,
@@ -77,10 +77,11 @@ class QuotationsProvider with ChangeNotifier {
       notifyListeners();
     } catch (e) {
       debugPrint('Error adding quotation: $e');
+      rethrow;
     }
   }
 
-  Future<void> updateQuotation(String quotationId, String projectId, double totalAmount, double discount, String status, String? notes, List<QuotationItemModel> items) async {
+  Future<void> updateQuotation(String quotationId, String projectId, double totalAmount, double discount, String status, String? notes, List<QuotationItemModel> items, {String currency = '', String? quoteDate}) async {
     try {
       final db = await _dbHelper.database;
       
@@ -90,7 +91,7 @@ class QuotationsProvider with ChangeNotifier {
         await txn.update(
           'quotes',
           {
-            'project_id': projectId,
+            'project_id': projectId, 'currency': currency, 'quote_date': quoteDate,
             'discount': discount,
             'status': status,
             'notes': notes,
@@ -111,7 +112,7 @@ class QuotationsProvider with ChangeNotifier {
             quoteId: quotationId,
             catalogItemId: item.catalogItemId,
             customName: item.customName ?? item.itemName,
-            qty: item.qty,
+            qty: item.qty, unit: item.unit, itemDiscount: item.itemDiscount,
             unitCost: item.unitCost,
             markupPercent: item.markupPercent,
             unitPrice: item.unitPrice,
@@ -140,6 +141,7 @@ class QuotationsProvider with ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Error updating quotation: $e');
+      rethrow;
     }
   }
 
@@ -158,7 +160,7 @@ class QuotationsProvider with ChangeNotifier {
         final old = _quotations[index];
         _quotations[index] = QuotationModel(
           id: old.id,
-          projectId: old.projectId,
+          projectId: old.projectId, currency: old.currency, quoteDate: old.quoteDate,
           discount: old.discount,
           status: newStatus,
           notes: old.notes,
@@ -171,6 +173,7 @@ class QuotationsProvider with ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Error updating quotation status: $e');
+      rethrow;
     }
   }
 
@@ -185,6 +188,7 @@ class QuotationsProvider with ChangeNotifier {
       notifyListeners();
     } catch (e) {
       debugPrint('Error deleting quotation: $e');
+      rethrow;
     }
   }
 
@@ -199,3 +203,5 @@ class QuotationsProvider with ChangeNotifier {
     }
   }
 }
+
+

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'navigation_state.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/projects/screens/projects_screen.dart';
 import '../../features/quotations/screens/quotations_screen.dart';
@@ -17,7 +18,13 @@ class MainLayout extends StatefulWidget {
 }
 
 class _MainLayoutState extends State<MainLayout> {
-  int _currentIndex = 0;
+  int _currentIndex = bmsNavigationIndex.value;
+  @override
+  void initState() { super.initState(); bmsNavigationIndex.addListener(_navigate); }
+  void _navigate() { if (mounted) setState(() => _currentIndex = bmsNavigationIndex.value); }
+  @override
+  void dispose() { bmsNavigationIndex.removeListener(_navigate); super.dispose(); }
+
 
   final List<Widget> _screens = [
     const DashboardScreen(), // الرئيسية
@@ -64,6 +71,7 @@ class _MainLayoutState extends State<MainLayout> {
           onTap: (index) {
             setState(() {
               _currentIndex = index;
+              bmsNavigationIndex.value = index;
             });
           },
           type: BottomNavigationBarType.fixed,
@@ -158,4 +166,5 @@ class _MainLayoutState extends State<MainLayout> {
     );
   }
 }
+
 

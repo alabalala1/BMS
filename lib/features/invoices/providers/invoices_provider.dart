@@ -44,10 +44,10 @@ class InvoicesProvider with ChangeNotifier {
     }
   }
 
-  Future<void> addInvoice(String projectId, double totalAmount, String dueDate, List<InvoiceItemModel> items, {String? quoteId}) async {
+  Future<void> addInvoice(String projectId, double totalAmount, String dueDate, List<InvoiceItemModel> items, {String? quoteId, String currency = '', double discount = 0}) async {
     final invoice = InvoiceModel(
       id: _uuid.v4(),
-      projectId: projectId,
+      projectId: projectId, currency: currency, discount: discount,
       totalAmount: totalAmount,
       status: 'unpaid',
       dueDate: dueDate,
@@ -84,7 +84,7 @@ class InvoicesProvider with ChangeNotifier {
     }
   }
 
-  Future<void> addPayment(String invoiceId, double amount, String paymentMethod, String? transactionId, String? notes) async {
+  Future<void> addPayment(String invoiceId, double amount, String paymentMethod, String? transactionId, String? notes, {double? treasuryAmount}) async {
     if (!amount.isFinite || amount <= 0) {
       throw ArgumentError('يجب أن يكون مبلغ الدفعة أكبر من صفر');
     }
@@ -107,6 +107,15 @@ class InvoicesProvider with ChangeNotifier {
           'invoices', where: 'id = ?', whereArgs: [invoiceId],
         );
         if (invoiceRows.isEmpty) throw StateError('الفاتورة غير موجودة');
+        final settings = await txn.query('settings');
+        String primaryCurrency = 'USD';
+        for (final row in settings) { if (row['key'] == 'currency') primaryCurrency = row['value'] as String; }
+        final currency = invoiceRows.first['currency'] as String? ?? '';
+        final foreign = currency.isNotEmpty && currency != primaryCurrency;
+        if (foreign && (treasuryAmount == null || !treasuryAmount.isFinite || treasuryAmount <= 0)) {
+          throw ArgumentError('أدخل القيمة المقابلة للدفعة بعملة الخزينة $primaryCurrency');
+        }
+        final cashAmount = foreign ? treasuryAmount! : amount;
         final invoiceTotal = (invoiceRows.first['total_amount'] as num).toDouble();
 
         final paymentsResult = await txn.query(
@@ -143,9 +152,9 @@ class InvoicesProvider with ChangeNotifier {
             : ' - مرجع: $transactionId';
         await txn.insert('capital_log', {
           'id': _uuid.v4(),
-          'amount': amount,
+          'amount': cashAmount,
           'transaction_type': 'deposit',
-          'description': 'دفعة من فاتورة INV-$shortId$reference',
+          'description': 'دفعة من فاتورة INV-$shortId$reference ($amount $currency)',
           'transaction_date': now,
           'sync_status': 'pending_insert',
           'updated_at': now,
@@ -213,3 +222,4 @@ class InvoicesProvider with ChangeNotifier {
     }
   }
 }
+

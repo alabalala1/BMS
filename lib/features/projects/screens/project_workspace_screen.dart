@@ -1,5 +1,14 @@
 import 'package:flutter/material.dart';
 import 'dart:convert';
+import '../../../core/theme/bms_design.dart';
+import '../../../core/widgets/bms_widgets.dart';
+import '../../../core/widgets/document_preview_screen.dart';
+import '../../../core/utils/pdf_helper.dart';
+import '../../../core/database/database_helper.dart';
+import '../../../core/layout/navigation_state.dart';
+import '../../invoices/screens/create_invoice_screen.dart';
+import '../models/project_document_model.dart';
+import 'workspace_entries.dart';
 import 'package:provider/provider.dart';
 import '../models/project_model.dart';
 import '../providers/projects_provider.dart';
@@ -39,6 +48,57 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   double _totalRepayments = 0.0;
+  int _taskCount = 0, _taskDone = 0;
+  final _entryKeys = {for (final kind in ['boq','stock','tasks','custody','reports','meetings']) kind: GlobalKey<WorkspaceEntriesState>()};
+  static const _tabs = ['نظرة عامة','تقدير التكلفة','عروض الأسعار','الفواتير','المشتريات','المصروفات','المخازن','المهام','العهد','المستندات','التقارير','الاجتماعات'];
+  Future<void> _progress() async {
+    final db = await DatabaseHelper.instance.database;
+    final rows = await db.query('project_workspace_entries', where: 'project_id = ? AND kind = ?', whereArgs: [widget.projectId, 'tasks']);
+    if (mounted) setState(() { _taskCount = rows.length; _taskDone = rows.where((r) => (jsonDecode(r['payload'] as String) as Map)['done'] == true).length; });
+  }
+  WorkspaceEntries _entries(String kind, String title) => WorkspaceEntries(key: _entryKeys[kind], projectId: widget.projectId, kind: kind, title: title, currency: currency, onChanged: () { if(kind == 'tasks') _progress(); });
+  Future<void> _utility(String title, Widget page) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: page)));
+    if (mounted) _progress();
+  }
+  void _chooseTab() => showModalBottomSheet<void>(context: context, showDragHandle: true, useSafeArea: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+    builder: (c) => GridView.builder(shrinkWrap: true, padding: const EdgeInsets.all(16), itemCount: _tabs.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisExtent: 72, crossAxisSpacing: 8, mainAxisSpacing: 8),
+      itemBuilder: (_, i) => OutlinedButton(onPressed: () { _tabController.animateTo(i); Navigator.pop(c); }, child: Text(_tabs[i], textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)))));
+  Future<void> _newQuote() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => CreateQuotationScreen(initialProjectId: widget.projectId)));
+    if (mounted) context.read<QuotationsProvider>().fetchQuotations();
+  }
+  Future<void> _newInvoice() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => CreateInvoiceScreen(initialProjectId: widget.projectId)));
+    if (mounted) context.read<InvoicesProvider>().fetchInvoices();
+  }
+  Future<void> _newDocument() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => CreateDocumentScreen(projectId: widget.projectId)));
+    if (mounted) context.read<ProjectDocumentsProvider>().fetchProjectDocuments(widget.projectId);
+  }
+  Widget? _contextAction() {
+    final index = _tabController.index;
+    const labels = {1:'إضافة بند',2:'عرض سعر جديد',3:'فاتورة جديدة',4:'إضافة مشتريات',5:'تسجيل مصروف',6:'إضافة رصيد',7:'مهمة جديدة',8:'عهدة جديدة',9:'مستند جديد',10:'تقرير جديد',11:'اجتماع جديد'};
+    if (!labels.containsKey(index)) return null;
+    return FloatingActionButton.extended(onPressed: () {
+      switch(index) {
+        case 1: _entryKeys['boq']!.currentState?.addOrEdit(); break;
+        case 2: _newQuote(); break;
+        case 3: _newInvoice(); break;
+        case 4: _showAddManualPurchaseDialog(context); break;
+        case 5: _showAddExpenseDialog(context); break;
+        case 6: _entryKeys['stock']!.currentState?.addOrEdit(); break;
+        case 7: _entryKeys['tasks']!.currentState?.addOrEdit(); break;
+        case 8: _entryKeys['custody']!.currentState?.addOrEdit(); break;
+        case 9: _newDocument(); break;
+        case 10: _entryKeys['reports']!.currentState?.addOrEdit(); break;
+        case 11: _entryKeys['meetings']!.currentState?.addOrEdit(); break;
+      }
+    }, icon: const Icon(Icons.add), label: Text(labels[index]!));
+  }
+
 
   String get currency => Provider.of<SettingsProvider>(context, listen: false)
       .getSetting('currency', 'USD');
@@ -46,8 +106,10 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 9, vsync: this);
+    _tabController = TabController(length: 12, vsync: this);
+    _tabController.addListener(() { if (mounted) setState(() {}); });
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _progress();
       Provider.of<ProjectsProvider>(context, listen: false).fetchProjects();
       Provider.of<ClientsProvider>(context, listen: false).fetchClients();
       Provider.of<InvoicesProvider>(context, listen: false).fetchInvoices();
@@ -79,343 +141,107 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('مساحة عمل المشروع',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            tooltip: 'تعديل المشروع',
-            onPressed: () {
-              final project = Provider.of<ProjectsProvider>(context, listen: false)
-                  .projects.firstWhere((p) => p.id == widget.projectId);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CreateProjectScreen(existingProject: project),
-                ),
-              );
-            },
-          )
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildProjectHeader(),
-            TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              indicatorColor: Colors.blue,
-              labelColor: Colors.blue,
-              unselectedLabelColor: Colors.grey,
-              tabs: const [
-                Tab(text: 'نظرة عامة'),
-                Tab(text: 'الجدول الزمني'),
-                Tab(text: 'التمويل'),
-                Tab(text: 'المشتريات'),
-                Tab(text: 'المصاريف'),
-                Tab(text: 'العروض'),
-                Tab(text: 'الفواتير'),
-                Tab(text: 'الوثائق'),
-                Tab(text: 'الشبكة'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildOverviewTab(),
-                  _buildTimelineTab(),
-                  _buildFinanceTab(),
-                  _buildPurchasesTab(),
-                  _buildExpensesTab(),
-                  _buildQuotationsTab(),
-                  _buildInvoicesTab(),
-                  _buildDocumentsTab(),
-                  NetworkTab(projectId: widget.projectId),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+      appBar: AppBar(title: _buildProjectHeader(), actions: [
+        IconButton(tooltip: 'تعديل المشروع', icon: const Icon(Icons.edit_outlined), onPressed: () async {
+          final projects = context.read<ProjectsProvider>().projects.where((p) => p.id == widget.projectId);
+          if(projects.isEmpty) return;
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => CreateProjectScreen(existingProject: projects.first)));
+          if(mounted) context.read<ProjectsProvider>().fetchProjects();
+        }),
+      ]),
+      body: SafeArea(child: Column(children: [
+        Row(children: [
+          TextButton.icon(onPressed: _chooseTab, icon: const Icon(Icons.grid_view_rounded,size:18), label: const Text('الكل')),
+          Expanded(child: TabBar(controller: _tabController, isScrollable: true, tabAlignment: TabAlignment.start,
+            dividerHeight: 0, indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(color: BmsDesign.primaryContainer,borderRadius: BorderRadius.circular(12)),
+            labelColor: BmsDesign.primary, unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            labelStyle: const TextStyle(fontFamily:'Cairo',fontSize:12,fontWeight:FontWeight.w800),
+            tabs: _tabs.map((t)=>Tab(text:t)).toList())),
+        ]),
+        const SizedBox(height:8),
+        Expanded(child: TabBarView(controller:_tabController, children:[
+          _buildOverviewTab(), _entries('boq','تقدير التكلفة'), _buildQuotationsTab(), _buildInvoicesTab(), _buildPurchasesTab(), _buildExpensesTab(),
+          Column(children:[TextButton.icon(onPressed:()=>_utility('الشبكة',NetworkTab(projectId:widget.projectId)),icon:const Icon(Icons.router_outlined),label:const Text('إدارة أجهزة الشبكة')),Expanded(child:_entries('stock','المخازن'))]),
+          _entries('tasks','المهام'),
+          Column(children:[TextButton.icon(onPressed:()=>_utility('التمويل والسلف',_buildFinanceTab()),icon:const Icon(Icons.account_balance_outlined),label:const Text('التمويل والسلف والسداد')),Expanded(child:_entries('custody','العهد'))]),
+          _buildDocumentsTab(), _buildReportsTab(), _entries('meetings','الاجتماعات'),
+        ])),
+      ])),
+      floatingActionButton:_contextAction(),
+      bottomNavigationBar:BottomNavigationBar(currentIndex:1,type:BottomNavigationBarType.fixed,selectedItemColor:BmsDesign.primary,
+        selectedLabelStyle:const TextStyle(fontFamily:'Cairo',fontSize:10),unselectedLabelStyle:const TextStyle(fontFamily:'Cairo',fontSize:10),
+        items:bmsNavigationItems,onTap:(index){bmsNavigationIndex.value=index;Navigator.popUntil(context,(route)=>route.isFirst);}),
     );
   }
 
   Widget _buildProjectHeader() {
-    return Consumer2<ProjectsProvider, ClientsProvider>(
-      builder: (context, projectsProv, clientsProv, child) {
-        final project = projectsProv.projects.firstWhere(
-          (p) => p.id == widget.projectId,
-          orElse: () => throw Exception('Project not found'),
-        );
-        final client = clientsProv.clients.firstWhere(
-          (c) => c.id == project.clientId,
-          orElse: () => throw Exception('Client not found'),
-        );
-
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        return Container(
-          padding: const EdgeInsets.all(16),
-          color: isDark ? Colors.grey.shade900 : Colors.blue.shade50,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      project.name,
-                      style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    onSelected: (newStatus) {
-                      Provider.of<ProjectsProvider>(context, listen: false)
-                          .updateProjectStatus(project.id, newStatus);
-                    },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: 'lead', child: Text('فرصة بيعية')),
-                      PopupMenuItem(value: 'won', child: Text('مشروع معتمد')),
-                      PopupMenuItem(value: 'lost', child: Text('مرفوض')),
-                      PopupMenuItem(
-                          value: 'in_progress', child: Text('قيد التنفيذ')),
-                      PopupMenuItem(value: 'completed', child: Text('مكتمل')),
-                      PopupMenuItem(value: 'cancelled', child: Text('ملغي')),
-                    ],
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.grey.shade800
-                            : Colors.blue.shade100,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _getLocalizedStatus(project.status),
-                            style: const TextStyle(
-                                color: Colors.blue,
-                                fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.arrow_drop_down,
-                              color: Colors.blue, size: 16),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.person, size: 16, color: Colors.grey),
-                  const SizedBox(width: 4),
-                  Text(client.name,
-                      style: const TextStyle(color: Colors.grey, fontSize: 14)),
-                  const SizedBox(width: 16),
-                  if (client.phone != null && client.phone!.isNotEmpty) ...[
-                    const Icon(Icons.phone, size: 16, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Text(client.phone!,
-                        style:
-                            const TextStyle(color: Colors.grey, fontSize: 14)),
-                  ]
-                ],
-              ),
-              const SizedBox(height: 16),
-              _buildTimelineProgressBar(project),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            CreateQuotationScreen(initialProjectId: project.id),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.request_quote),
-                  label: const Text('إنشاء عرض سعر'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    final projects=context.watch<ProjectsProvider>().projects.where((p)=>p.id==widget.projectId);
+    final project=projects.isEmpty?null:projects.first;
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('PRJ-${widget.projectId.length>6?widget.projectId.substring(0,6).toUpperCase():widget.projectId} • ${widget.clientName}',style:const TextStyle(fontSize:10,color:BmsDesign.primary),maxLines:1,overflow:TextOverflow.ellipsis),
+      Row(children:[Expanded(child:Text(project?.name??widget.projectName,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800),maxLines:1,overflow:TextOverflow.ellipsis)),
+        if(project!=null) PopupMenuButton<String>(tooltip:'حالة المشروع',onSelected:(value)=>context.read<ProjectsProvider>().updateProjectStatus(widget.projectId,value),
+          itemBuilder:(_)=>const [PopupMenuItem(value:'lead',child:Text('بانتظار الموافقة')),PopupMenuItem(value:'won',child:Text('معتمد')),PopupMenuItem(value:'in_progress',child:Text('قيد التنفيذ')),PopupMenuItem(value:'completed',child:Text('مكتمل')),PopupMenuItem(value:'cancelled',child:Text('ملغي'))],
+          child:BmsBadge(_getLocalizedStatus(project.status))),
+      ]),
+    ]);
   }
 
   Widget _buildOverviewTab() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Consumer5<
-        ProjectsProvider,
-        InvoicesProvider,
-        ProjectExpensesProvider,
-        ProjectPurchasesProvider,
-        ProjectFundsProvider>(
-      builder: (context, projectsProv, invoicesProv, expensesProv,
-          purchasesProv, fundsProv, child) {
-        final project = projectsProv.projects.firstWhere(
-          (p) => p.id == widget.projectId,
-          orElse: () => throw Exception(),
-        );
-
-        final projectInvoices = invoicesProv.invoices
-            .where((inv) => inv.projectId == widget.projectId);
-
-        final totalInvoicesAmount =
-            projectInvoices.fold(0.0, (sum, item) => sum + item.totalAmount);
-        final totalCollected =
-            projectInvoices.fold(0.0, (sum, item) => sum + item.paidAmount);
-
-        final expenses =
-            expensesProv.expenses.fold(0.0, (sum, item) => sum + item.amount);
-        final purchases = purchasesProv.purchases
-            .fold(0.0, (sum, item) => sum + item.totalCost);
-        final totalCosts = expenses + purchases;
-
-        final externalLoans = fundsProv.funds
-            .where((f) => f.fundType == 'external_loan')
-            .fold(0.0, (sum, item) => sum + item.amount) - _totalRepayments;
-
-        final netProfit = totalInvoicesAmount - totalCosts;
-        final profitMargin = totalInvoicesAmount > 0
-            ? ((netProfit / totalInvoicesAmount) * 100).toStringAsFixed(1)
-            : '0.0';
-
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            GridView.count(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 1.5,
-              children: [
-                _buildStatCard('إجمالي الفواتير',
-                    totalInvoicesAmount.toStringAsFixed(2), Colors.blue),
-                _buildStatCard('إجمالي المحصل',
-                    totalCollected.toStringAsFixed(2), Colors.green),
-                _buildStatCard('التكاليف والمشتريات',
-                    totalCosts.toStringAsFixed(2), Colors.red),
-                _buildStatCard('الربح المتوقع', netProfit.toStringAsFixed(2),
-                    Colors.purple),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: ListTile(
-                title: const Text('هامش الربح المتوقع',
-                    style: TextStyle(color: Colors.grey, fontSize: 14)),
-                trailing: Text('$profitMargin%',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                        color: Colors.purple)),
-              ),
-            ),
-            if (externalLoans > 0) ...[
-              const SizedBox(height: 16),
-              Card(
-                color: isDark
-                    ? Colors.orange.shade900.withValues(alpha: 0.3)
-                    : Colors.orange.shade50,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    _showRepayProjectLoanDialog(context, fundsProv);
-                  },
-                  child: ListTile(
-                  leading:
-                      const Icon(Icons.monetization_on, color: Colors.orange),
-                  title: Text('سلف خارجية (التزامات)',
-                      style: TextStyle(
-                          color: isDark ? Colors.white : Colors.black87,
-                          fontWeight: FontWeight.bold)),
-                  trailing: Text(
-                      '${externalLoans.toStringAsFixed(2)} $currency',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                          color: Colors.orange)),
-                ),
-              ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            const Text('ملاحظات المشروع',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                    color:
-                        isDark ? Colors.grey.shade700 : Colors.grey.shade300),
-              ),
-              child: Text(
-                project.notes != null && project.notes!.isNotEmpty
-                    ? project.notes!
-                    : 'لا توجد ملاحظات للمشروع.',
-              ),
-            ),
-            const SizedBox(height: 24),
-            const Text('إجراءات سريعة',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ActionChip(
-                  label: const Text('إضافة مشتريات'),
-                  avatar: const Icon(Icons.shopping_cart, size: 16),
-                  onPressed: () {
-                    _tabController.animateTo(2); // Switch to Purchases tab
-                  },
-                ),
-                ActionChip(
-                  label: const Text('تسجيل مصروف'),
-                  avatar: const Icon(Icons.money_off, size: 16),
-                  onPressed: () {
-                    _tabController.animateTo(3); // Switch to expenses tab
-                  },
-                ),
-                ActionChip(
-                  label: const Text('إنشاء وثيقة'),
-                  avatar: const Icon(Icons.description, size: 16),
-                  onPressed: () {
-                    _tabController.animateTo(6);
-                  },
-                ),
-              ],
-            )
-          ],
-        );
-      },
-    );
+    final projects=context.watch<ProjectsProvider>().projects.where((p)=>p.id==widget.projectId);
+    if(projects.isEmpty)return const Center(child:Text('المشروع غير موجود'));
+    final project=projects.first;
+    final invoices=context.watch<InvoicesProvider>().invoices.where((i)=>i.projectId==widget.projectId);
+    final primary=invoices.where((i)=>i.currency.isEmpty||i.currency==currency);
+    final collected=primary.fold(0.0,(s,i)=>s+i.paidAmount);
+    final sales=primary.fold(0.0,(s,i)=>s+i.totalAmount);
+    final expenses=context.watch<ProjectExpensesProvider>().expenses.where((e)=>e.projectId==widget.projectId).fold(0.0,(s,e)=>s+e.amount);
+    final purchases=context.watch<ProjectPurchasesProvider>().purchases.where((e)=>e.projectId==widget.projectId).fold(0.0,(s,e)=>s+e.totalCost);
+    final progress=project.status=='completed'?1.0:_taskCount>0?_taskDone/_taskCount:0.0;
+    return ListView(padding:const EdgeInsets.all(16),children:[
+      BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('نسبة الإنجاز',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:12),
+        Text(_taskCount==0&&project.status!='completed'?'أضف مهاماً لقياس الإنجاز':'${(progress*100).toStringAsFixed(0)}% • $_taskDone / $_taskCount مهام'),
+        const SizedBox(height:12),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:progress,minHeight:8,color:BmsDesign.primary)),
+      ])),
+      LayoutBuilder(builder:(context,cs)=>Wrap(spacing:10,runSpacing:10,children:[
+        _overviewMetric('الميزانية المعتمدة',project.budget==null?'غير محددة':'${project.budget!.toStringAsFixed(2)} $currency',cs.maxWidth),
+        _overviewMetric('المبيعات المحصلة','${collected.toStringAsFixed(2)} $currency',cs.maxWidth),
+        _overviewMetric('المصروفات الفعلية','${(expenses+purchases).toStringAsFixed(2)} $currency',cs.maxWidth),
+        _overviewMetric('الربح المتوقع','${(sales-expenses-purchases).toStringAsFixed(2)} $currency',cs.maxWidth),
+      ])),
+      const SizedBox(height:12),const Text('الربح المتوقع = الفواتير ناقص المشتريات والمصروفات المسجلة؛ ليس رصيداً نقدياً.',style:TextStyle(fontSize:11,color:Colors.grey)),
+      if(invoices.any((i)=>i.currency.isNotEmpty&&i.currency!=currency)) const Text('المؤشرات أعلاه بعملة التطبيق فقط؛ راجع الفواتير الأخرى بعملتها.',style:TextStyle(fontSize:11)),
+      const SizedBox(height:20),const Text('اختصارات دورة المشروع',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),const SizedBox(height:12),
+      Wrap(spacing:8,runSpacing:8,children:[
+        ActionChip(label:const Text('تقدير التكلفة'),onPressed:()=>_tabController.animateTo(1)),
+        ActionChip(label:const Text('عرض سعر'),onPressed:_newQuote),
+        ActionChip(label:const Text('فاتورة'),onPressed:_newInvoice),
+        ActionChip(label:const Text('المهام'),onPressed:()=>_tabController.animateTo(7)),
+        ActionChip(label:const Text('الجدول الزمني'),onPressed:()=>_utility('الجدول الزمني',_buildTimelineTab())),
+        ActionChip(label:const Text('التمويل'),onPressed:()=>_utility('التمويل',_buildFinanceTab())),
+      ]),
+      const SizedBox(height:16),BmsCard(child:Text(project.notes?.isNotEmpty==true?project.notes!:'لا توجد ملاحظات للمشروع')),
+    ]);
   }
+  Widget _overviewMetric(String title,String value,double width)=>SizedBox(width:(width-10)/2,child:BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(title,style:const TextStyle(fontSize:11)),const SizedBox(height:10),Text(value,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800,color:BmsDesign.primary)),
+  ])));
+  Widget _buildReportsTab()=>Column(children:[
+    Padding(padding:const EdgeInsets.all(16),child:_buildStatCard('تقرير المشروع',widget.projectName,BmsDesign.primary)),
+    FilledButton.icon(onPressed:() async {
+      final p=context.read<ProjectsProvider>().projects.firstWhere((p)=>p.id==widget.projectId);
+      final invoices=context.read<InvoicesProvider>().invoices.where((i)=>i.projectId==widget.projectId);
+      final grouped=<String,double>{};
+      for(final inv in invoices){final code=inv.currency.isEmpty?currency:inv.currency;grouped[code]=(grouped[code]??0)+inv.paidAmount;}
+      final report=ProjectDocumentModel(id:'report-${widget.projectId}',projectId:widget.projectId,title:'تقرير المشروع: ${p.name}',documentDate:DateTime.now().toIso8601String(),
+        content:'العميل: ${widget.clientName}\nالحالة: ${_getLocalizedStatus(p.status)}\nالمهام المكتملة: $_taskDone / $_taskCount\nالمحصل: ${grouped.entries.map((e)=>"${e.value.toStringAsFixed(2)} ${e.key}").join("، ")}\nملاحظات: ${p.notes??""}');
+      final settings=context.read<SettingsProvider>().settings;
+      await Navigator.push(context,MaterialPageRoute(builder:(_)=>DocumentPreviewScreen(filename:'project-report.pdf',generate:()=>PdfHelper.generateDocumentPdf(report,settings,clientName:widget.clientName))));
+    },icon:const Icon(Icons.picture_as_pdf_outlined),label:const Text('معاينة وتصدير تقرير المشروع')),
+    Expanded(child:_entries('reports','التقارير')),
+  ]);
 
   Widget _buildStatCard(String title, String value, Color color) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1061,116 +887,43 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
   }
 
   Widget _buildQuotationsTab() {
-    return Consumer<QuotationsProvider>(
-      builder: (context, provider, child) {
-        final projectQuotes = provider.quotations
-            .where((q) => q.projectId == widget.projectId)
-            .toList();
-
-        if (projectQuotes.isEmpty) {
-          return _buildEmptyState(
-            icon: Icons.request_quote_outlined,
-            title: 'لا توجد عروض أسعار',
-            subtitle: 'لم تقم بإنشاء أي عروض أسعار لهذا المشروع بعد.',
-          );
-        }
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: projectQuotes.length,
-          itemBuilder: (context, index) {
-            final q = projectQuotes[index];
-            return Card(
-              elevation: 1,
-              margin: const EdgeInsets.only(bottom: 8),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: Colors.orange.shade50,
-                  child: const Icon(Icons.request_quote, color: Colors.orange),
-                ),
-                title: Text('عرض سعر #${q.id.substring(0, 6)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(
-                    'التاريخ: ${q.createdAt?.split('T')[0] ?? ''} • الحالة: ${q.status}'),
-                trailing: Text(
-                    '${q.calculatedTotal.toStringAsFixed(2)} $currency',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                        fontSize: 16)),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          QuotationDetailsScreen(quotation: q),
-                    ),
-                  );
-                },
-              ),
-            );
-          },
-        );
-      },
-    );
+    final quotes=context.watch<QuotationsProvider>().quotations.where((q)=>q.projectId==widget.projectId).toList();
+    return ListView(padding:const EdgeInsets.fromLTRB(16,16,16,90),children:[
+      if(quotes.isEmpty)_buildEmptyState(icon:Icons.request_quote_outlined,title:'لا توجد عروض أسعار',subtitle:'أنشئ عرضاً لهذا المشروع'),
+      ...quotes.map((q)=>BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[Expanded(child:Text('QUO-${q.id.length>6?q.id.substring(0,6).toUpperCase():q.id}',textDirection:TextDirection.ltr,style:const TextStyle(fontWeight:FontWeight.w800,color:BmsDesign.primary))),BmsBadge(q.status=='approved'?'معتمد':q.status=='sent'?'بانتظار العميل':'مسودة')]),
+        const SizedBox(height:12),Text('${q.calculatedTotal.toStringAsFixed(2)} ${q.currency.isEmpty?currency:q.currency}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:18)),
+        const SizedBox(height:12),Wrap(spacing:8,runSpacing:8,children:[
+          OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>QuotationDetailsScreen(quotation:q,initialPreview:true))),icon:const Icon(Icons.description_outlined,size:18),label:const Text('معاينة المستند')),
+          FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>QuotationDetailsScreen(quotation:q,initialConvert:true))),child:const Text('تحويل إلى فاتورة')),
+          TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>QuotationDetailsScreen(quotation:q))),child:const Text('تفاصيل العرض')),
+        ]),
+      ]))),
+    ]);
   }
-
   Widget _buildInvoicesTab() {
-    return Consumer<InvoicesProvider>(
-      builder: (context, provider, child) {
-        final projectInvoices = provider.invoices
-            .where((inv) => inv.projectId == widget.projectId)
-            .toList();
-
-        if (projectInvoices.isEmpty) {
-          return _buildEmptyState(
-            icon: Icons.receipt_long_outlined,
-            title: 'لا توجد فواتير',
-            subtitle: 'لم تقم بإنشاء أو استيراد أي فواتير لهذا المشروع بعد.',
-          );
-        }
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: projectInvoices.length,
-          itemBuilder: (context, index) {
-            final inv = projectInvoices[index];
-            return Card(
-              elevation: 1,
-              margin: const EdgeInsets.only(bottom: 8),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: Colors.blue.shade50,
-                  child: const Icon(Icons.receipt_long, color: Colors.blue),
-                ),
-                title: Text('فاتورة #${inv.id.substring(0, 6)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(
-                    'تاريخ الإصدار: ${inv.createdAt?.split('T')[0] ?? ''} • الحالة: ${inv.status}'),
-                trailing: Text(
-                    '${inv.totalAmount.toStringAsFixed(2)} $currency',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                        fontSize: 16)),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => InvoiceDetailsScreen(invoice: inv),
-                    ),
-                  );
-                },
-              ),
-            );
-          },
-        );
-      },
-    );
+    final invoices=context.watch<InvoicesProvider>().invoices.where((i)=>i.projectId==widget.projectId).toList();
+    return ListView(padding:const EdgeInsets.fromLTRB(16,16,16,90),children:[
+      if(invoices.isEmpty)_buildEmptyState(icon:Icons.receipt_long_outlined,title:'لا توجد فواتير',subtitle:'أنشئ فاتورة لهذا المشروع'),
+      ...invoices.map((i){final code=i.currency.isEmpty?currency:i.currency;final remaining=(i.totalAmount-i.paidAmount).clamp(0,double.infinity);
+        return BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[Expanded(child:Text('INV-${i.id.length>6?i.id.substring(0,6).toUpperCase():i.id}',textDirection:TextDirection.ltr,style:const TextStyle(color:BmsDesign.primary,fontWeight:FontWeight.w800))),BmsBadge(remaining<=.005?'مدفوعة':i.paidAmount>0?'جزئية':'غير مدفوعة',color:remaining<=.005?BmsDesign.primary:const Color(0xFFF59E0B))]),
+          bmsAmountRow('إجمالي الفاتورة','${i.totalAmount.toStringAsFixed(2)} $code'),bmsAmountRow('المدفوع','${i.paidAmount.toStringAsFixed(2)} $code',color:BmsDesign.primary),
+          bmsAmountRow('المتبقي للتحصيل','${remaining.toStringAsFixed(2)} $code',color:const Color(0xFFF43F5E)),
+          ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('البنود',style:TextStyle(fontSize:12)),children:[
+            FutureBuilder(future:context.read<InvoicesProvider>().getInvoiceItems(i.id),builder:(context,snapshot){
+              if(!snapshot.hasData)return const LinearProgressIndicator();
+              return Column(children:snapshot.data!.map((item)=>ListTile(dense:true,title:Text(item.itemName),subtitle:Text('${item.qty} × ${item.unitPrice.toStringAsFixed(2)}'),trailing:Text('${item.total.toStringAsFixed(2)} $code'))).toList());
+            }),
+          ]),
+          Wrap(spacing:8,runSpacing:8,children:[
+            OutlinedButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InvoiceDetailsScreen(invoice:i,initialPreview:true))),child:const Text('معاينة السند')),
+            if(remaining>.005)FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InvoiceDetailsScreen(invoice:i,initialPayment:true))),child:const Text('تسجيل دفعة')),
+            TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InvoiceDetailsScreen(invoice:i))),child:const Text('تفاصيل الفاتورة')),
+          ]),
+        ]));
+      }),
+    ]);
   }
 
   Widget _buildDocumentsTab() {

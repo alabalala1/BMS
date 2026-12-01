@@ -1,5 +1,6 @@
 class InvoiceModel {
   final String id;
+  final String currency;
   final String projectId;
   final String? quoteId;
   final double totalAmount;
@@ -14,6 +15,7 @@ class InvoiceModel {
 
   InvoiceModel({
     required this.id,
+    this.currency = '',
     required this.projectId,
     this.quoteId,
     required this.totalAmount,
@@ -30,7 +32,7 @@ class InvoiceModel {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
-      'project_id': projectId,
+      'project_id': projectId, 'currency': currency,
       'quote_id': quoteId,
       'total_amount': totalAmount,
       'status': status,
@@ -46,7 +48,7 @@ class InvoiceModel {
   factory InvoiceModel.fromMap(Map<String, dynamic> map) {
     return InvoiceModel(
       id: map['id'],
-      projectId: map['project_id'],
+      projectId: map['project_id'], currency: map['currency'] ?? '',
       quoteId: map['quote_id'],
       totalAmount: map['total_amount'] is int ? (map['total_amount'] as int).toDouble() : map['total_amount'],
       status: map['status'] ?? 'unpaid',
@@ -115,3 +117,4 @@ class InvoiceItemModel {
     );
   }
 }
+

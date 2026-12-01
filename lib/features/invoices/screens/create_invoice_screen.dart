@@ -8,7 +8,8 @@ import '../../projects/models/project_model.dart';
 import '../../inventory/providers/catalog_provider.dart';
 
 class CreateInvoiceScreen extends StatefulWidget {
-  const CreateInvoiceScreen({super.key});
+  final String? initialProjectId;
+  const CreateInvoiceScreen({super.key, this.initialProjectId});
 
   @override
   State<CreateInvoiceScreen> createState() => _CreateInvoiceScreenState();
@@ -27,7 +28,12 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<ProjectsProvider>(context, listen: false).fetchProjects();
+      final provider = Provider.of<ProjectsProvider>(context, listen: false);
+      provider.fetchProjects().then((_) {
+        if (!mounted || widget.initialProjectId == null) return;
+        final matches = provider.projects.where((p) => p.id == widget.initialProjectId);
+        if (matches.isNotEmpty) setState(() => _selectedProject = matches.first);
+      });
     });
     
     _discountController.addListener(() => setState(() {}));
@@ -505,3 +511,4 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
     );
   }
 }
+

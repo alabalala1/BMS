@@ -11,9 +11,16 @@ abstract final class BmsDesign {
     return base.copyWith(
       scaffoldBackgroundColor: dark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
       textTheme: base.textTheme.apply(fontFamily: 'Cairo'),
+      appBarTheme: AppBarTheme(backgroundColor: dark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC), elevation: 0, titleTextStyle: TextStyle(fontFamily: 'Cairo', fontSize: 17, fontWeight: FontWeight.w800, color: dark ? Colors.white : const Color(0xFF0F172A))),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: primary, foregroundColor: Colors.white, minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(backgroundColor: primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+      cardTheme: CardThemeData(elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: dark ? darkBorder : lightBorder))),
+      inputDecorationTheme: InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)), contentPadding: const EdgeInsets.all(14)),
+      bottomSheetTheme: const BottomSheetThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32)))),
       colorScheme: base.colorScheme.copyWith(
         primary: primary, primaryContainer: primaryContainer,
         surface: dark ? const Color(0xFF131C31) : Colors.white),
     );
   }
 }
+

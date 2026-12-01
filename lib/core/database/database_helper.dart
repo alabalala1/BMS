@@ -56,7 +56,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 6,
+      version: 7,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -157,6 +157,8 @@ class DatabaseHelper {
     // Quotes (Previously Quotations)
     await db.execute('''
       CREATE TABLE quotes (
+        currency TEXT NOT NULL DEFAULT '',
+        quote_date TEXT,
         id $idType,
         project_id $textType NOT NULL,
         status $textType DEFAULT 'draft',
@@ -173,6 +175,8 @@ class DatabaseHelper {
     // Quote Items
     await db.execute('''
       CREATE TABLE quote_items (
+        unit TEXT NOT NULL DEFAULT 'حبة',
+        item_discount REAL NOT NULL DEFAULT 0,
         id $idType,
         quote_id $textType NOT NULL,
         catalog_item_id $textType,
@@ -226,6 +230,7 @@ class DatabaseHelper {
     // Invoices
     await db.execute('''
       CREATE TABLE invoices (
+        currency TEXT NOT NULL DEFAULT '',
         id $idType,
         project_id $textType NOT NULL,
         quote_id $textType,
@@ -387,6 +392,16 @@ class DatabaseHelper {
         FOREIGN KEY (projectId) REFERENCES projects(id) ON DELETE CASCADE
       )
     ''');
+    await _createWorkspaceSchema(db);
+  }
+
+  Future<void> _createWorkspaceSchema(Database db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS project_workspace_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL,
+      kind TEXT NOT NULL, payload TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS workspace_project_kind ON project_workspace_entries(project_id, kind)');
   }
 
   Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
@@ -433,6 +448,14 @@ class DatabaseHelper {
           FOREIGN KEY (projectId) REFERENCES projects(id) ON DELETE CASCADE
         )
       ''');
+    }
+    if (oldVersion < 7) {
+      await _createWorkspaceSchema(db);
+      await db.execute("ALTER TABLE quotes ADD COLUMN currency TEXT NOT NULL DEFAULT ''");
+      await db.execute("ALTER TABLE quotes ADD COLUMN quote_date TEXT");
+      await db.execute("ALTER TABLE quote_items ADD COLUMN unit TEXT NOT NULL DEFAULT 'حبة'");
+      await db.execute("ALTER TABLE quote_items ADD COLUMN item_discount REAL NOT NULL DEFAULT 0");
+      await db.execute("ALTER TABLE invoices ADD COLUMN currency TEXT NOT NULL DEFAULT ''");
     }
     if (oldVersion < 6) {
       await db.execute('ALTER TABLE projects ADD COLUMN budget REAL');
@@ -643,4 +666,5 @@ class DatabaseHelper {
     );
   }
 }
+
 

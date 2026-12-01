@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'bms_design.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppTheme { defaultTheme, youthTheme, feminineTheme }
@@ -127,25 +128,7 @@ class ThemeProvider with ChangeNotifier {
     }
   }
 
-  ThemeData _buildDefaultTheme() {
-    return ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF1976D2), // Professional Blue
-        brightness: _isDarkMode ? Brightness.dark : Brightness.light,
-      ),
-      useMaterial3: true,
-      fontFamily: 'Tajawal',
-      appBarTheme: AppBarTheme(
-        backgroundColor: _isDarkMode ? Colors.grey[900] : Colors.blue[50],
-        foregroundColor: _isDarkMode ? Colors.white : Colors.black87,
-        elevation: 0,
-      ),
-      cardTheme: const CardThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-        elevation: 0,
-      ),
-    );
-  }
+  ThemeData _buildDefaultTheme() => BmsDesign.theme(_isDarkMode);
 
   ThemeData _buildYouthTheme() {
     return ThemeData(
@@ -187,3 +170,4 @@ class ThemeProvider with ChangeNotifier {
     );
   }
 }
+
