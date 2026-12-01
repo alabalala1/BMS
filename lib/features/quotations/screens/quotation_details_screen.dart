@@ -62,8 +62,10 @@ class _QuotationDetailsScreenState extends State<QuotationDetailsScreen> {
   Future<void> _delete() async {
     final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('حذف العرض؟'), content: const Text('سيتم حذف بنود العرض أيضاً.'), actions: [TextButton(onPressed: () => Navigator.pop(c,false), child: const Text('إلغاء')), TextButton(onPressed: () => Navigator.pop(c,true), child: const Text('حذف'))]));
     if (yes != true || !mounted) return;
-    await context.read<QuotationsProvider>().deleteQuotation(_quote.id);
-    if (mounted) Navigator.pop(context);
+    try {
+      await context.read<QuotationsProvider>().deleteQuotation(_quote.id);
+      if (mounted) Navigator.pop(context);
+    } catch (_) { if(mounted) _message('تعذر حذف العرض'); }
   }
   Future<void> _edit({bool clone = false}) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => CreateQuotationScreen(existingQuotation: _quote, existingItems: _items, cloneAsNew: clone)));
@@ -117,3 +119,4 @@ class _QuotationDetailsScreenState extends State<QuotationDetailsScreen> {
     );
   }
 }
+

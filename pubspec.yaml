@@ -61,6 +61,7 @@ dependencies:
   http: ^1.2.0
 
 dev_dependencies:
+  path_provider_platform_interface: ^2.1.2
   sqflite_common_ffi: ^2.4.7
   flutter_test:
     sdk: flutter
@@ -122,4 +123,5 @@ flutter_launcher_icons:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
 

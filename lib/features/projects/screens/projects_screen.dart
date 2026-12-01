@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import '../../../core/database/database_helper.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/bms_design.dart';
 import '../../../core/theme/theme_provider.dart';
@@ -20,6 +22,7 @@ class ProjectsScreen extends StatefulWidget {
 class _ProjectsScreenState extends State<ProjectsScreen> {
   String _search = '', _filter = 'الكل';
   String? _loadError;
+  Map<String,List<int>> _taskCounts = {};
   static const _filters = ['الكل', 'قيد التنفيذ', 'مسودة / عرض سعر', 'مكتمل', 'متأخر'];
   @override
   void initState() {
@@ -34,7 +37,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         context.read<InvoicesProvider>().fetchInvoices(),
         context.read<ProjectExpensesProvider>().fetchAllExpenses(),
       ]);
-      if (mounted) setState(() => _loadError = null);
+      final db = await DatabaseHelper.instance.database;
+      final taskRows = await db.query('project_workspace_entries', where: 'kind = ?', whereArgs: ['tasks']);
+      final taskCounts = <String,List<int>>{};
+      for (final r in taskRows) {
+        final counts = taskCounts.putIfAbsent(r['project_id'] as String, () => [0,0]);
+        counts[0]++;
+        if ((jsonDecode(r['payload'] as String) as Map)['done'] == true) counts[1]++;
+      }
+      if (mounted) setState(() { _loadError = null; _taskCounts = taskCounts; });
     } catch (_) {
       if (mounted) setState(() => _loadError = 'تعذر تحميل البيانات، اسحب لإعادة المحاولة');
     }
@@ -141,6 +152,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     final expenses = context.read<ProjectExpensesProvider>().expenses.where((e) => e.projectId == p.id).fold(0.0, (s, e) => s + e.amount);
     final currency = context.read<SettingsProvider>().getSetting('currency', 'USD');
     String money(double n) => '${n.toStringAsFixed(2)} $currency';
+    final counts = _taskCounts[p.id] ?? [0,0];
+    final progress = p.status == 'completed' ? 1.0 : counts[0] > 0 ? counts[1]/counts[0] : 0.0;
     final color = _late(p) ? const Color(0xFFF43F5E) : BmsDesign.primary;
     return Material(color: Theme.of(c).colorScheme.surface, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: _border(c))),
       clipBehavior: Clip.antiAlias, child: InkWell(onTap: () => _open(p), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -163,9 +176,9 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         ])),
         const SizedBox(height: 14),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('نسبة الإنجاز', style: TextStyle(fontSize: 11)),
-          Text(p.status == 'completed' ? '100%' : 'غير مسجلة', style: const TextStyle(fontSize: 11))]),
+          Text(counts[0] == 0 && p.status != 'completed' ? 'غير مسجلة' : ((progress*100).toStringAsFixed(0) + '%'), style: const TextStyle(fontSize: 11))]),
         const SizedBox(height: 6),
-        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(minHeight: 8, value: p.status == 'completed' ? 1 : 0,
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(minHeight: 8, value: progress,
           color: BmsDesign.primary, backgroundColor: _border(c))),
         const SizedBox(height: 14),
         Row(children: [const Icon(Icons.calendar_today_outlined, size: 14), const SizedBox(width: 6),
@@ -175,4 +188,6 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       ]))));
   }
 }
+
+
 
