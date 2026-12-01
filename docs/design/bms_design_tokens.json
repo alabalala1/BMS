@@ -1,0 +1,43 @@
+{
+  "app": "BMS Flutter Mobile",
+  "fontFamily": "Cairo",
+  "direction": "rtl",
+  "colors": {
+    "paletteName": "Emerald Teal",
+    "primary": "#0D9488",
+    "primaryContainer": "#F0FDFA",
+    "primaryDark": "#0F766E",
+    "lightBackground": "#F8FAFC",
+    "lightSurface": "#FFFFFF",
+    "darkBackground": "#0B1120",
+    "darkSurface": "#131C31",
+    "success": "#10B981",
+    "warning": "#F59E0B",
+    "danger": "#F43F5E"
+  },
+  "radii": {
+    "card": 22,
+    "button": 16,
+    "input": 16,
+    "chip": 12,
+    "bottomSheet": 32
+  },
+  "lockedBottomNavItems": [
+    "الرئيسية",
+    "المشاريع",
+    "عروض الأسعار",
+    "الفواتير",
+    "المزيد"
+  ],
+  "moreScreenItems": [
+    "المشتريات",
+    "المصروفات",
+    "المخازن",
+    "المهام",
+    "العهد",
+    "المستندات",
+    "التقارير",
+    "الاجتماعات",
+    "تقدير التكلفة"
+  ]
+}

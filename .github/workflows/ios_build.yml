@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - 'codex/bms-v2'
   workflow_dispatch:
 
 jobs:
@@ -36,7 +37,7 @@ jobs:
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DebtTracker-iOS-App
+          name: BMS-V2-iOS-${{ github.run_number }}
           path: app.ipa
 
   # -------------------------
@@ -71,5 +72,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DebtTracker-Android-App
+          name: BMS-V2-Android-${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk
