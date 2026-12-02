@@ -77,29 +77,11 @@ class _MainLayoutState extends State<MainLayout> {
           type: BottomNavigationBarType.fixed,
           selectedItemColor: const Color(0xFF0D9488),
           unselectedItemColor: Colors.grey,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard),
-              label: 'الرئيسية',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.folder),
-              label: 'المشاريع',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.request_quote),
-              label: 'عروض الأسعار',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.receipt),
-              label: 'الفواتير',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.more_horiz),
-              label: 'المزيد',
-            ),
-          ],
+          selectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.w800),
+          unselectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 10),
+          items: bmsNavigationItems,
         ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         floatingActionButton: _buildFloatingActionButton(context),
       ),
     );
@@ -109,6 +91,10 @@ class _MainLayoutState extends State<MainLayout> {
     if (_currentIndex == 0) {
       // الرئيسية
       return FloatingActionButton(
+        tooltip: 'إنشاء سريع',
+        backgroundColor: const Color(0xFF0D9488),
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onPressed: () {
           _showMainActionSheet(context);
         },
@@ -166,5 +152,6 @@ class _MainLayoutState extends State<MainLayout> {
     );
   }
 }
+
 
 

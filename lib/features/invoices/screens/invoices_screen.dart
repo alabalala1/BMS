@@ -11,7 +11,8 @@ import '../../clients/providers/clients_provider.dart';
 
 class InvoicesScreen extends StatefulWidget {
   final bool filterUnpaid;
-  const InvoicesScreen({super.key, this.filterUnpaid = false});
+  final bool filterOverdue;
+  const InvoicesScreen({super.key, this.filterUnpaid = false, this.filterOverdue = false});
 
   @override
   State<InvoicesScreen> createState() => _InvoicesScreenState();
@@ -70,6 +71,13 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   invoicesList = invoicesList.where((inv) => inv.status != 'paid').toList();
                 }
 
+                if (widget.filterOverdue) {
+                  final now = DateTime.now();
+                  invoicesList = invoicesList.where((invoice) {
+                    final due = DateTime.tryParse(invoice.dueDate ?? '');
+                    return invoice.status != 'paid' && due != null && due.isBefore(now);
+                  }).toList();
+                }
                 if (invoicesList.isEmpty) {
                   return const Center(child: Text('لا توجد فواتير بعد'));
                 }
@@ -206,4 +214,5 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     );
   }
 }
+
 
