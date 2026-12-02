@@ -84,7 +84,8 @@ class _Funds extends ChangeNotifier implements ProjectFundsProvider {
   @override
   Future<void> fetchAllFunds() async {}
   @override
-  Future<double> getRemainingAdvances() async => 98;
+  Future<double> getRemainingAdvances() async => amount;
+  double amount = 98;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -104,7 +105,7 @@ class _Auth extends ChangeNotifier implements AuthProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 class _Fixture {
-  final theme = _Theme(false), settings = _Settings(), projects = _Projects(), invoices = _Invoices(), auth = _Auth();
+  final theme = _Theme(false), settings = _Settings(), projects = _Projects(), invoices = _Invoices(), auth = _Auth(), funds = _Funds();
   Widget app({double scale = 1}) => MultiProvider(providers: [
     ChangeNotifierProvider<ThemeProvider>.value(value:theme),
     ChangeNotifierProvider<SettingsProvider>.value(value:settings),
@@ -113,7 +114,7 @@ class _Fixture {
     ChangeNotifierProvider<InvoicesProvider>.value(value:invoices),
     ChangeNotifierProvider<ProjectPurchasesProvider>(create:(_)=>_Purchases()),
     ChangeNotifierProvider<ProjectExpensesProvider>(create:(_)=>_Expenses()),
-    ChangeNotifierProvider<ProjectFundsProvider>(create:(_)=>_Funds()),
+    ChangeNotifierProvider<ProjectFundsProvider>.value(value:funds),
     ChangeNotifierProvider<TreasuryProvider>(create:(_)=>_Treasury()),
     ChangeNotifierProvider<AuthProvider>.value(value:auth),
   ], child: MaterialApp(builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(scale)),child:Directionality(textDirection:TextDirection.rtl,child:child!)),home:const DashboardScreen()));
@@ -145,6 +146,9 @@ void main() {
     fixture.invoices.invoices.add(InvoiceModel(id:'new',projectId:'project',totalAmount:50,dueDate:'2020-01-01'));
     fixture.invoices.notifyListeners(); await tester.pumpAndSettle();
     expect(badge().isLabelVisible,isTrue);
+    fixture.funds.amount = 55;
+    fixture.funds.notifyListeners(); await tester.pumpAndSettle();
+    expect(find.textContaining('55.00 USD'), findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   for(final dark in [false,true]) {
@@ -154,7 +158,8 @@ void main() {
       final fixture=_Fixture();fixture.theme.isDarkMode=dark;
       await tester.pumpWidget(fixture.app(scale:2)); await tester.pumpAndSettle();
       expect(tester.takeException(),isNull);
-      await tester.drag(find.byType(RefreshIndicator),const Offset(0,-1200)); await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('مشروع تجريبي'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
       expect(find.text('العميل: غير محدد'),findsOneWidget);
       expect(tester.takeException(),isNull);
     });
@@ -166,3 +171,4 @@ void main() {
     await tester.tap(find.byTooltip('تسجيل الخروج'));await tester.pumpAndSettle();expect(fixture.auth.loggedOut,isTrue);
   });
 }
+

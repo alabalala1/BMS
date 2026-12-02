@@ -27,6 +27,8 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   double _advances = 0;
+  ProjectFundsProvider? _funds;
+  int _advanceGeneration = 0;
   bool _refreshing = true;
   bool _secondary = false;
   String? _refreshError;
@@ -37,7 +39,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    _funds = context.read<ProjectFundsProvider>();
+    _funds!.addListener(_fundsChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _funds?.removeListener(_fundsChanged);
+    super.dispose();
+  }
+
+  void _fundsChanged() {
+    _reloadAdvances().catchError((Object error) {
+      if (mounted) { setState(() => _refreshError = 'تعذر تحديث بيانات السلف'); }
+    });
+  }
+
+  Future<void> _reloadAdvances() async {
+    final generation = ++_advanceGeneration;
+    final value = await _funds!.getRemainingAdvances();
+    if (mounted && generation == _advanceGeneration) { setState(() => _advances = value); }
   }
 
   Future<void> _refresh() async {
@@ -52,9 +74,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         context.read<ProjectExpensesProvider>().fetchAllExpenses(),
         funds.fetchAllFunds(),
       ]);
-      final advances = await funds.getRemainingAdvances();
+      await _reloadAdvances();
       if (mounted) {
-        setState(() { _advances = advances; _refreshing = false; _refreshError = null; });
+        setState(() { _refreshing = false; _refreshError = null; });
       }
     } catch (_) {
       if (mounted) {
@@ -250,4 +272,5 @@ class _DashboardScreenState extends State<DashboardScreen> {
     actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إغلاق')), FilledButton(onPressed: () { Navigator.pop(dialog); bmsNavigationIndex.value = 1; }, child: const Text('عرض المشاريع'))],
   ));
 }
+
 

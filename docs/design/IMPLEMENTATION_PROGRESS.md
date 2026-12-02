@@ -5,6 +5,7 @@
 - 02: projects dashboard, search, filters, real financial data and creation sheet.
 - 03: lifecycle workspace with exactly 12 tabs, grid tab selector, contextual actions, and the same five bottom navigation destinations.
 - 04: three-step quotation wizard, editable lines, stored currency/date/unit/line discount, details, approval, sharing, cloning and invoice conversion.
+- 06: home dashboard with the same providers, real alert counts, a presentation-only configured currency selector, responsive light/dark KPI cards, existing quick-create actions and fixed five-item navigation.
 - 05: invoice details with live payment history, collection form, actual remaining amount, A4 preview/share/print and a reference QR code.
 
 ## Workspace data and existing functions
@@ -31,3 +32,10 @@
 ## Validation
 - CI analyzes changed Dart sources and tests v6-to-v7 migration, fresh database creation, legacy project fields, persisted quote discounts/currency/date, and atomic foreign-currency payments with overpayment rejection.
 - APK builds verify compilation. Physical-device behavior, biometric prompts and print/share system sheets still require device review.
+
+## Home dashboard behavior
+- Treasury balance, primary-currency invoice sum, costs and expected profit retain their existing definitions. Currency selection only multiplies their displayed values by the configured primary-to-secondary exchange rate; it does not mutate accounting settings or documents.
+- The unread alert dot acknowledges the current alert set for the current home session. It returns when overdue invoice IDs or outstanding advances change. There is no new remote notification controller.
+- Pull-to-refresh reloads the same providers; advances also refresh when ProjectFundsProvider notifies listeners. Returning from project/client/settings screens refreshes global aggregates after project-scoped providers were used.
+- The overdue banner opens the overdue/unpaid invoice filter. The advances banner keeps repayment inside the project funding workflow.
+- CI widget tests cover source totals, display currency, theme/logout callbacks, alert acknowledgment and updates, missing client references, and 320px RTL layouts with 2x text scale in both themes.
