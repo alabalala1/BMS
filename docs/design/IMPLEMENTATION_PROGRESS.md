@@ -39,3 +39,14 @@
 - Pull-to-refresh reloads the same providers; advances also refresh when ProjectFundsProvider notifies listeners. Returning from project/client/settings screens refreshes global aggregates after project-scoped providers were used.
 - The overdue banner opens the overdue/unpaid invoice filter. The advances banner keeps repayment inside the project funding workflow.
 - CI widget tests cover source totals, display currency, theme/logout callbacks, alert acknowledgment and updates, missing client references, and 320px RTL layouts with 2x text scale in both themes.
+
+## Screens 07 and 08
+- Quotation and invoice lists retain their providers and detail/create routes. Searches match references, project names and client names; status chips and chronological/reference sorting work on copied lists without mutating provider order.
+- Active quotations map sent/active states to the active badge; draft and approved remain distinct filters. Invoice overdue status takes display priority over partial collection; the partial filter still includes overdue partially paid invoices.
+- The existing unpaid/overdue constructor arguments initialize invoice list filters, including dashboard deep links. Collection ratios and financial footers use actual paidAmount values.
+- More contains exactly six existing destinations in two groups. MainLayout continues to own the five-item navigation bar, avoiding duplicated navigation bars inside its child screens.
+- Client cards retain client details, project workspace links and WhatsApp actions. Settlement opens the selected invoice collection form. Message totals stay grouped by currency; debt sorting uses the primary currency explicitly.
+- Catalog CRUD keeps the existing fields and provider; numeric costs are validated and failed saves keep the editor open.
+- Treasury keeps its global balance/deposit/withdrawal definitions when filtering the movement list. Adding a movement waits for persistence, rejects invalid amounts and propagates persistence failures to the UI.
+- Memo quick-create uses a bottom sheet and the existing MemosProvider. Tapping a saved memo retains the existing full editor/PDF export; deletion remains confirmed.
+- CI widget tests exercise filtering/search/sort, locked navigation, client settlement, catalog validation, treasury filtering, memo persistence feedback, and small RTL layouts in both themes.
