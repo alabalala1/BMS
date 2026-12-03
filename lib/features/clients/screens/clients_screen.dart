@@ -1,335 +1,73 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/clients_provider.dart';
-import '../../projects/providers/projects_provider.dart';
-import '../../invoices/providers/invoices_provider.dart';
-import '../../settings/providers/settings_provider.dart';
-import '../../invoices/screens/invoice_details_screen.dart';
-import '../../invoices/models/invoice_model.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../projects/models/project_model.dart';
+import '../../../core/theme/bms_design.dart';
+import '../../../core/widgets/bms_list_widgets.dart';
+import '../../../core/widgets/bms_widgets.dart';
+import '../providers/clients_provider.dart';
 import '../models/client_model.dart';
+import '../../projects/providers/projects_provider.dart';
+import '../../projects/models/project_model.dart';
+import '../../projects/screens/project_workspace_screen.dart';
+import '../../invoices/providers/invoices_provider.dart';
+import '../../invoices/models/invoice_model.dart';
+import '../../invoices/screens/invoice_details_screen.dart';
+import '../../settings/providers/settings_provider.dart';
 import 'client_details_screen.dart';
 import 'add_client_screen.dart';
 
 class ClientsScreen extends StatefulWidget {
   const ClientsScreen({super.key});
-
   @override
-  State<ClientsScreen> createState() => _ClientsScreenState();
+  State<ClientsScreen> createState()=>_ClientsScreenState();
 }
-
 class _ClientsScreenState extends State<ClientsScreen> {
-  String _sortCriteria = 'name';
-  String _searchQuery = '';
-
+  String _sortCriteria='name',_searchQuery='';
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<ClientsProvider>(context, listen: false).fetchClients();
-      Provider.of<ProjectsProvider>(context, listen: false).fetchProjects();
-      Provider.of<InvoicesProvider>(context, listen: false).fetchInvoices();
-    });
+  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_)=>_refresh());}
+  Future<void> _refresh()async{await Future.wait([context.read<ClientsProvider>().fetchClients(),context.read<ProjectsProvider>().fetchProjects(),context.read<InvoicesProvider>().fetchInvoices()]);}
+  Future<void> _open(Widget page)async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>page));if(mounted)await _refresh();}
+  double _remaining(InvoiceModel i)=>(i.totalAmount-i.paidAmount).clamp(0,double.infinity).toDouble();
+  Future<void> _contact(ClientModel client,List<ProjectModel> projects,List<InvoiceModel> invoices,String primary)async{
+    final ids=projects.map((p)=>p.id).toSet(),totals=<String,double>{};final refs=<String>[];
+    for(final i in invoices.where((i)=>ids.contains(i.projectId)&&_remaining(i)>.005)){
+      final currency=i.currency.isEmpty?primary:i.currency;totals[currency]=(totals[currency]??0)+_remaining(i);refs.add(bmsRef('INV',i.id));
+    }
+    final message=totals.isEmpty?'مرحباً ${client.name}، نشكركم على تعاملكم معنا. لا توجد مبالغ مستحقة حالياً.':'مرحباً ${client.name}، نود تذكيركم بمراجعة حساباتكم.\nالمبالغ المتبقية: ${totals.entries.map((e)=>'${e.value.toStringAsFixed(2)} ${e.key}').join('، ')}\nالفواتير: ${refs.join('، ')}';
+    final phone=(client.phone??'').replaceAll(RegExp(r'[^0-9]'),'');
+    try{if(!await launchUrl(Uri.https('wa.me','/$phone',{'text':message}),mode:LaunchMode.externalApplication)&&mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر فتح واتساب')));}}
+    catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر فتح واتساب')));}
   }
-
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: isDark ? null : Colors.grey.shade50,
-      appBar: AppBar(
-        title: const Text('متابعة العملاء والمشاريع', style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.sort),
-            tooltip: 'ترتيب',
-            onSelected: (val) {
-              setState(() {
-                _sortCriteria = val;
-              });
-            },
-            itemBuilder: (ctx) => [
-              const PopupMenuItem(value: 'name', child: Text('الاسم أبجدياً')),
-              const PopupMenuItem(value: 'highest_dues', child: Text('الأعلى مديونية')),
-              const PopupMenuItem(value: 'projects_count', child: Text('الأكثر مشاريع')),
-            ],
-          )
-        ],
-      ),
-      body: Consumer3<ClientsProvider, ProjectsProvider, InvoicesProvider>(
-        builder: (context, clientsProv, projectsProv, invoicesProv, child) {
-          if (clientsProv.isLoading || projectsProv.isLoading || invoicesProv.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (clientsProv.clients.isEmpty) {
-            return const Center(child: Text('لا يوجد عملاء حالياً.'));
-          }
-
-          final currency = Provider.of<SettingsProvider>(context, listen: false).getSetting('currency', 'USD');
-
-          var sortedClients = List<ClientModel>.from(clientsProv.clients);
-          
-          if (_searchQuery.isNotEmpty) {
-            sortedClients = sortedClients.where((c) {
-              final q = _searchQuery.toLowerCase();
-              return c.name.toLowerCase().contains(q) || 
-                     (c.company != null && c.company!.toLowerCase().contains(q)) ||
-                     (c.phone != null && c.phone!.contains(q));
-            }).toList();
-          }
-
-          if (_sortCriteria == 'name') {
-            sortedClients.sort((a, b) => a.name.compareTo(b.name));
-          } else if (_sortCriteria == 'projects_count') {
-            sortedClients.sort((a, b) {
-              int countA = projectsProv.projects.where((p) => p.clientId == a.id).length;
-              int countB = projectsProv.projects.where((p) => p.clientId == b.id).length;
-              return countB.compareTo(countA);
-            });
-          } else if (_sortCriteria == 'highest_dues') {
-            sortedClients.sort((a, b) {
-              double getDues(ClientModel c) {
-                var cProjs = projectsProv.projects.where((p) => p.clientId == c.id);
-                double sum = 0;
-                for (var p in cProjs) {
-                  var invs = invoicesProv.invoices.where((i) => i.projectId == p.id);
-                  for (var i in invs) {
-                    sum += (i.totalAmount - i.paidAmount);
-                  }
-                }
-                return sum;
-              }
-              return getDues(b).compareTo(getDues(a));
-            });
-          }
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: TextField(
-                  decoration: InputDecoration(
-                    hintText: 'بحث باسم العميل، الشركة، أو الهاتف...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: isDark ? Colors.grey.shade800 : Colors.white,
-                  ),
-                  onChanged: (val) {
-                    setState(() {
-                      _searchQuery = val;
-                    });
-                  },
-                ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  itemCount: sortedClients.length,
-                  itemBuilder: (context, index) {
-              final client = sortedClients[index];
-              final clientProjects = projectsProv.projects.where((p) => p.clientId == client.id).toList();
-
-              double totalDue = 0;
-              List<String> unpaidInvoiceIds = [];
-              for (var p in clientProjects) {
-                 var invs = invoicesProv.invoices.where((i) => i.projectId == p.id && i.status != 'paid');
-                 for (var inv in invs) {
-                    totalDue += (inv.totalAmount - inv.paidAmount);
-                    String shortId = inv.id.length > 6 ? inv.id.substring(0, 6).toUpperCase() : inv.id.toUpperCase();
-                    unpaidInvoiceIds.add('INV-$shortId');
-                 }
-              }
-
-              String msgText;
-              if (totalDue > 0) {
-                 String invList = unpaidInvoiceIds.join('، ');
-                 msgText = "مرحباً ${client.name}، نود تذكيركم بمراجعة حساباتكم.\nإجمالي المبلغ المتبقي: ${totalDue.toStringAsFixed(2)} $currency\nالفواتير المستحقة: $invList\nشكراً لتعاملكم معنا.";
-              } else {
-                 msgText = "مرحباً ${client.name}، نود شكركم على تعاملكم معنا. ليس عليكم أي مبالغ مستحقة حالياً.";
-              }
-
-              return GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => ClientDetailsScreen(client: client)),
-                  );
-                },
-                child: Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  margin: const EdgeInsets.only(bottom: 16),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: Colors.blue.withValues(alpha: 0.1),
-                              child: const Icon(Icons.person, color: Colors.blue),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(client.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                                  Text(client.phone ?? 'لا يوجد هاتف', style: const TextStyle(color: Colors.grey)),
-                                ],
-                              ),
-                            ),
-                              if (client.phone != null && client.phone!.isNotEmpty)
-                                IconButton(
-                                  icon: const Icon(Icons.wechat, color: Colors.green, size: 30),
-                                  tooltip: 'مراسلة عبر واتساب',
-                                  onPressed: () async {
-                                    String cleanPhone = client.phone!.replaceAll(RegExp(r'[^\d+]'), '');
-                                    final msg = Uri.encodeComponent(msgText);
-                                    final url = Uri.parse("https://wa.me/$cleanPhone?text=$msg");
-                                    
-                                    try {
-                                      if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-                                        if (context.mounted) {
-                                           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("لا يمكن فتح تطبيق واتساب. تأكد من تثبيته.")));
-                                        }
-                                      }
-                                    } catch (e) {
-                                      if (context.mounted) {
-                                         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("حدث خطأ أثناء فتح الواتساب.")));
-                                      }
-                                    }
-                                  },
-                                ),
-                          ],
-                        ),
-                      if (clientProjects.isEmpty) ...[
-                         const Padding(
-                           padding: EdgeInsets.only(top: 16.0),
-                           child: Text('لا توجد مشاريع مسجلة لهذا العميل.', style: TextStyle(color: Colors.grey)),
-                         )
-                      ] else ...[
-                        const SizedBox(height: 16),
-                        ...clientProjects.map((project) => _buildProjectCard(context, project, invoicesProv.invoices, currency)),
-                      ]
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddClientScreen()),
-          );
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('عميل جديد'),
-      ),
-    );
+  Widget build(BuildContext context){
+    final clients=context.watch<ClientsProvider>(),projects=context.watch<ProjectsProvider>(),invoices=context.watch<InvoicesProvider>();
+    final currency=context.watch<SettingsProvider>().getSetting('currency','USD'),query=_searchQuery.trim().toLowerCase();
+    final list=clients.clients.where((c)=>'${c.name} ${c.company??''} ${c.phone??''}'.toLowerCase().contains(query)).toList();
+    double dues(ClientModel c){final ids=projects.projects.where((p)=>p.clientId==c.id).map((p)=>p.id).toSet();return invoices.invoices.where((i)=>ids.contains(i.projectId)&&(i.currency.isEmpty||i.currency==currency)).fold(0.0,(sum,i)=>sum+_remaining(i));}
+    list.sort((a,b)=>_sortCriteria=='projects_count'?projects.projects.where((p)=>p.clientId==b.id).length.compareTo(projects.projects.where((p)=>p.clientId==a.id).length):_sortCriteria=='highest_dues'?dues(b).compareTo(dues(a)):a.name.compareTo(b.name));
+    return BmsPage(builder:(c)=>Scaffold(appBar:AppBar(centerTitle:true,title:const Text('متابعة العملاء والمشاريع',style:TextStyle(fontSize:17,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'ترتيب العملاء',icon:const Icon(Icons.filter_list_rounded),onPressed:()async{
+      final sort=await bmsSortSheet(c,_sortCriteria,{'name':'الاسم أبجدياً','highest_dues':'الأعلى مديونية ($currency)','projects_count':'الأكثر مشاريع'});if(sort!=null&&mounted)setState(()=>_sortCriteria=sort);
+    })]),body:Column(children:[Padding(padding:const EdgeInsets.all(16),child:BmsSearch(hint:'بحث باسم العميل، الشركة، أو الهاتف...',onChanged:(v)=>setState(()=>_searchQuery=v))),
+      Expanded(child:clients.isLoading||projects.isLoading||invoices.isLoading?const Center(child:CircularProgressIndicator()):RefreshIndicator(onRefresh:_refresh,child:list.isEmpty?ListView(physics:const AlwaysScrollableScrollPhysics(),children:const[Padding(padding:EdgeInsets.all(32),child:Center(child:Text('لا يوجد عملاء مطابقون')))]):ListView.separated(
+        padding:const EdgeInsets.fromLTRB(16,0,16,96),itemCount:list.length,separatorBuilder:(_,i)=>const SizedBox(height:12),itemBuilder:(c,index){final client=list[index],owned=projects.projects.where((p)=>p.clientId==client.id).toList();
+          return BmsSurface(key:ValueKey('client-${client.id}'),onTap:()=>_open(ClientDetailsScreen(client:client)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[CircleAvatar(backgroundColor:BmsDesign.primary.withValues(alpha:.10),child:const Icon(Icons.person_outline,color:BmsDesign.primary)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(client.name,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),if((client.company??'').isNotEmpty)Text(client.company!,style:const TextStyle(fontSize:11,color:Colors.grey)),if((client.phone??'').isNotEmpty)Text(client.phone!,textDirection:TextDirection.ltr,style:const TextStyle(fontSize:11,color:Colors.grey))])),
+              if((client.phone??'').isNotEmpty)IconButton(tooltip:'مراسلة عبر واتساب',onPressed:()=>_contact(client,owned,invoices.invoices,currency),icon:const Icon(Icons.chat_outlined,color:BmsDesign.primary))]),
+            if(owned.isEmpty)const Padding(padding:EdgeInsets.only(top:16),child:Text('لا توجد مشاريع مسجلة لهذا العميل.',style:TextStyle(fontSize:12,color:Colors.grey))),
+            ...owned.map((p)=>_project(c,p,client.name,invoices.invoices,currency)),
+          ]));
+        }))),
+    ]),floatingActionButtonLocation:FloatingActionButtonLocation.endFloat,floatingActionButton:FloatingActionButton.extended(onPressed:()=>_open(const AddClientScreen()),icon:const Icon(Icons.add),label:const Text('عميل جديد'))));
   }
-
-  Widget _buildProjectCard(BuildContext context, ProjectModel project, List<InvoiceModel> allInvoices, String currency) {
-    final projectInvoices = allInvoices.where((i) => i.projectId == project.id).toList();
-    
-    // We don't have exact paid amount per invoice loaded in this provider easily without payments,
-    // wait, we do not fetch payments per invoice globally in InvoicesProvider. 
-    // We only fetch payments inside InvoiceDetailsScreen.
-    // However, the InvoiceModel has a status ('paid', 'partially_paid', 'unpaid') and totalAmount.
-    // To be accurate about "paid amount" we might just list the unpaid invoices and total amount.
-    // Let's filter unpaid/partially paid invoices.
-    
-    final unpaidInvoices = projectInvoices.where((i) => i.status != 'paid').toList();
-    
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark ? Colors.grey.shade800 : Colors.blue.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? Colors.grey.shade700 : Colors.blue.shade100),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.folder_open, size: 20, color: Colors.blue),
-              const SizedBox(width: 8),
-              Expanded(child: Text(project.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: project.status == 'completed' ? Colors.green.shade100 : Colors.orange.shade100,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  project.status,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: project.status == 'completed' ? Colors.green.shade800 : Colors.orange.shade800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text('عدد الفواتير: ${projectInvoices.length}', style: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? Colors.blue.shade300 : Colors.blue.shade800)),
-          if (unpaidInvoices.isEmpty && projectInvoices.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 8.0),
-              child: Text('جميع الفواتير مسددة بالكامل ✔️', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-            ),
-          if (unpaidInvoices.isNotEmpty) ...[
-            const Divider(),
-            const Text('الفواتير المستحقة (المتأخرات):', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
-            const SizedBox(height: 8),
-            ...unpaidInvoices.map((inv) {
-              String shortId = inv.id.length > 6 ? inv.id.substring(0, 6).toUpperCase() : inv.id.toUpperCase();
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text('INV-$shortId | الإجمالي: ${inv.totalAmount.toStringAsFixed(2)} $currency', style: const TextStyle(fontSize: 13)),
-                  ),
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => InvoiceDetailsScreen(invoice: inv)),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      minimumSize: const Size(0, 32),
-                    ),
-                    child: const Text('سداد', style: TextStyle(fontSize: 12)),
-                  ),
-                ],
-              );
-            }),
-          ]
-        ],
-      ),
-    );
+  Widget _project(BuildContext c,ProjectModel p,String client,List<InvoiceModel> all,String primary){
+    final invoices=all.where((i)=>i.projectId==p.id).toList(),unpaid=invoices.where((i)=>_remaining(i)>.005).toList();
+    return Container(margin:const EdgeInsets.only(top:14),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:BmsDesign.primary.withValues(alpha:.06),borderRadius:BorderRadius.circular(16),border:Border.all(color:BmsDesign.primary.withValues(alpha:.12))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      InkWell(onTap:()=>_open(ProjectWorkspaceScreen(projectId:p.id,projectName:p.name,clientName:client)),child:Row(children:[const Icon(Icons.folder_open_outlined,color:BmsDesign.primary,size:18),const SizedBox(width:8),Expanded(child:Text(p.name,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800))),const SizedBox(width:6),Flexible(child:BmsBadge(p.status,color:p.status=='completed'?BmsDesign.primary:const Color(0xFFF59E0B)))])),
+      const SizedBox(height:10),Text('عدد الفواتير: ${invoices.length}',style:const TextStyle(fontSize:11)),
+      if(unpaid.isEmpty&&invoices.isNotEmpty)const Padding(padding:EdgeInsets.only(top:8),child:Text('جميع الفواتير مسددة بالكامل',style:TextStyle(fontSize:11,color:BmsDesign.primary))),
+      if(unpaid.isNotEmpty)...[const Divider(height:24),const Text('الفواتير المستحقة (المتأخرات)',style:TextStyle(fontSize:11,fontWeight:FontWeight.w800,color:Color(0xFFF43F5E))),
+        ...unpaid.map((i){final code=i.currency.isEmpty?primary:i.currency;return Padding(padding:const EdgeInsets.only(top:8),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bmsRef('INV',i.id),textDirection:TextDirection.ltr,style:const TextStyle(fontSize:11)),Text('المتبقي: ${_remaining(i).toStringAsFixed(2)} $code',style:const TextStyle(fontSize:11,color:Color(0xFFF43F5E)))])),const SizedBox(width:8),FilledButton(style:FilledButton.styleFrom(minimumSize:const Size(0,32),padding:const EdgeInsets.symmetric(horizontal:14),shape:const StadiumBorder()),onPressed:()=>_open(InvoiceDetailsScreen(invoice:i,initialPayment:true)),child:const Text('سداد',style:TextStyle(fontSize:11)))]));}),
+      ],
+    ]));
   }
 }

@@ -43,6 +43,8 @@ class TreasuryProvider with ChangeNotifier {
   }
 
   Future<void> addTransaction(String type, double amount, String? description) async {
+    if (!amount.isFinite || amount <= 0) throw ArgumentError('المبلغ يجب أن يكون أكبر من صفر');
+    if (type != 'deposit' && type != 'withdrawal') throw ArgumentError('نوع الحركة غير صحيح');
     final transaction = TreasuryTransactionModel(
       id: _uuid.v4(),
       type: type,
@@ -58,6 +60,8 @@ class TreasuryProvider with ChangeNotifier {
       notifyListeners();
     } catch (e) {
       debugPrint('Error adding treasury transaction: $e');
+      rethrow;
     }
   }
 }
+

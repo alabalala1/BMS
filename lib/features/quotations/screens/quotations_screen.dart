@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/theme/bms_design.dart';
+import '../../../core/widgets/bms_list_widgets.dart';
+import '../../../core/widgets/bms_widgets.dart';
 import '../providers/quotations_provider.dart';
 import '../models/quotation_model.dart';
 import 'create_quotation_screen.dart';
@@ -10,188 +13,37 @@ import '../../clients/providers/clients_provider.dart';
 
 class QuotationsScreen extends StatefulWidget {
   const QuotationsScreen({super.key});
-
   @override
-  State<QuotationsScreen> createState() => _QuotationsScreenState();
+  State<QuotationsScreen> createState()=>_QuotationsScreenState();
 }
-
 class _QuotationsScreenState extends State<QuotationsScreen> {
+  String _searchQuery='',_filter='الكل',_sortCriteria='newest';
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<QuotationsProvider>(context, listen: false).fetchQuotations();
-    });
-  }
-
+  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_)=>_refresh());}
+  Future<void> _refresh()async{await Future.wait([context.read<QuotationsProvider>().fetchQuotations(),context.read<ProjectsProvider>().fetchProjects(),context.read<ClientsProvider>().fetchClients()]);}
+  String _status(QuotationModel q)=>switch(q.status){'draft'=>'مسودة','approved'=>'معتمد','rejected'=>'مرفوض',_=>q.isActive==1?'نشط':'غير نشط'};
+  String _project(String id){for(final p in context.read<ProjectsProvider>().projects){if(p.id==id)return p.name;}return 'مشروع غير متاح';}
+  String _client(String id){for(final p in context.read<ProjectsProvider>().projects){if(p.id==id){for(final c in context.read<ClientsProvider>().clients){if(c.id==p.clientId)return c.name;}}}return 'عميل غير متاح';}
+  Future<void> _open(Widget page)async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>page));if(mounted)await _refresh();}
   @override
-  Widget build(BuildContext context) {
-    final currency = Provider.of<SettingsProvider>(context).getSetting('currency', 'USD');
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('عروض الأسعار', style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: () {},
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'بحث برقم العرض، العميل، أو المشروع...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: Colors.grey.shade100,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Consumer<QuotationsProvider>(
-              builder: (context, provider, child) {
-                if (provider.isLoading) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                
-                if (provider.quotations.isEmpty) {
-                  return const Center(child: Text('لا توجد عروض أسعار، أضف عرض جديد'));
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  itemCount: provider.quotations.length,
-                  itemBuilder: (context, index) {
-                    final quotation = provider.quotations[index];
-                    return _buildQuotationCard(context, quotation, currency);
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const CreateQuotationScreen()),
-          );
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('إنشاء عرض'),
-      ),
-    );
-  }
-
-  Widget _buildQuotationCard(BuildContext context, QuotationModel quotation, String currency) {
-    currency = quotation.currency.isEmpty ? currency : quotation.currency;
-    String shortId = quotation.id.length > 8 ? quotation.id.substring(0, 8).toUpperCase() : quotation.id.toUpperCase();
-    String formattedDate = (quotation.quoteDate ?? quotation.createdAt ?? '').split('T').first;
-    
-    // Fetch Project and Client Names
-    final projectsProv = Provider.of<ProjectsProvider>(context, listen: false);
-    final clientsProv = Provider.of<ClientsProvider>(context, listen: false);
-    
-    String projectName = quotation.projectId;
-    String clientName = 'غير محدد';
-    try {
-      final project = projectsProv.projects.firstWhere((p) => p.id == quotation.projectId);
-      projectName = project.name;
-      final client = clientsProv.clients.firstWhere((c) => c.id == project.clientId);
-      clientName = client.name;
-    } catch (_) {}
-    
-    return Card(
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => QuotationDetailsScreen(quotation: quotation)),
-          );
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('#QUO-$shortId', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: quotation.status == 'draft' ? Colors.orange.shade50 : Colors.green.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    quotation.status == 'draft' ? 'مسودة' : 'نشط', 
-                    style: TextStyle(color: quotation.status == 'draft' ? Colors.orange : Colors.green, fontSize: 12, fontWeight: FontWeight.bold)
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.folder, size: 16, color: Colors.grey.shade600),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(projectName, style: TextStyle(color: Colors.grey.shade800, fontSize: 14, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 2),
-                      Text(clientName, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Divider(),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('تاريخ العرض', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(height: 4),
-                    Text(formattedDate, style: TextStyle(fontSize: 14, color: Colors.grey.shade800)),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    const Text('الإجمالي', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(height: 4),
-                    Text('${quotation.calculatedTotal.toStringAsFixed(2)} $currency', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.blue)),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-        ),
-      ),
-    );
+  Widget build(BuildContext context){
+    final provider=context.watch<QuotationsProvider>();context.watch<ProjectsProvider>();context.watch<ClientsProvider>();
+    final currency=context.watch<SettingsProvider>().getSetting('currency','USD');
+    final query=_searchQuery.trim().replaceAll('#','').toLowerCase();
+    final quotes=provider.quotations.where((q)=>(_filter=='الكل'||_status(q)==_filter)&&'${bmsRef('QUO',q.id)} ${q.id} ${_project(q.projectId)} ${_client(q.projectId)}'.toLowerCase().contains(query)).toList();
+    quotes.sort((a,b){final dates=bmsDate(a.quoteDate??a.createdAt).compareTo(bmsDate(b.quoteDate??b.createdAt));return _sortCriteria=='ref'?a.id.compareTo(b.id):(_sortCriteria=='oldest'?dates:-dates);});
+    return BmsPage(builder:(c)=>Scaffold(appBar:AppBar(centerTitle:true,title:const Text('عروض الأسعار',style:TextStyle(fontSize:17,fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'ترتيب العروض',icon:const Icon(Icons.sort_rounded),onPressed:()async{final sort=await bmsSortSheet(c,_sortCriteria,bmsSortOptions);if(sort!=null&&mounted)setState(()=>_sortCriteria=sort);})]),
+      body:Column(children:[Padding(padding:const EdgeInsets.all(16),child:Column(children:[BmsSearch(hint:'بحث برقم العرض، العميل، أو المشروع...',onChanged:(v)=>setState(()=>_searchQuery=v)),const SizedBox(height:10),BmsFilters(labels:const ['الكل','نشط','معتمد','مسودة'],selected:_filter,onSelected:(v)=>setState(()=>_filter=v))])),
+        Expanded(child:provider.isLoading?const Center(child:CircularProgressIndicator()):RefreshIndicator(onRefresh:_refresh,child:quotes.isEmpty?ListView(physics:const AlwaysScrollableScrollPhysics(),children:const [Padding(padding:EdgeInsets.all(32),child:Center(child:Text('لا توجد عروض مطابقة')))]):ListView.separated(
+          padding:const EdgeInsets.fromLTRB(16,0,16,96),itemCount:quotes.length,separatorBuilder:(_,i)=>const SizedBox(height:12),itemBuilder:(c,i){final q=quotes[i];final code=q.currency.isEmpty?currency:q.currency;
+            return BmsSurface(key:ValueKey('quote-${q.id}'),onTap:()=>_open(QuotationDetailsScreen(quotation:q)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Row(children:[Expanded(child:Text(bmsRef('QUO',q.id),textDirection:TextDirection.ltr,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14))),const SizedBox(width:8),BmsBadge(_status(q),color:q.status=='draft'?const Color(0xFFF59E0B):q.status=='rejected'?const Color(0xFFF43F5E):BmsDesign.primary)]),
+              const SizedBox(height:14),Row(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.folder_open_outlined,size:18,color:BmsDesign.primary),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_project(q.projectId),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),const SizedBox(height:4),Text('العميل: ${_client(q.projectId)}',style:TextStyle(fontSize:11,color:Theme.of(c).colorScheme.onSurfaceVariant))]))]),
+              const Divider(height:28),Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('تاريخ العرض',style:TextStyle(fontSize:10,color:Colors.grey)),const SizedBox(height:5),Text((q.quoteDate??q.createdAt??'').split('T').first,textDirection:TextDirection.ltr,style:const TextStyle(fontSize:12))])),
+                const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[const Text('الإجمالي',style:TextStyle(fontSize:10,color:Colors.grey)),const SizedBox(height:5),FittedBox(fit:BoxFit.scaleDown,child:Text('$code ${q.calculatedTotal.toStringAsFixed(2)}',textDirection:TextDirection.ltr,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16,color:BmsDesign.primary)))])),
+              ]),
+            ]));
+          }))),
+      ]),floatingActionButtonLocation:FloatingActionButtonLocation.endFloat,floatingActionButton:FloatingActionButton.extended(onPressed:()=>_open(const CreateQuotationScreen()),icon:const Icon(Icons.add),label:const Text('إنشاء عرض'))));
   }
 }
-
