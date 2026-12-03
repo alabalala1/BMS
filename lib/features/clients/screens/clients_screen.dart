@@ -24,7 +24,7 @@ class ClientsScreen extends StatefulWidget {
 class _ClientsScreenState extends State<ClientsScreen> {
   String _sortCriteria='name',_searchQuery='';
   @override
-  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_)=>_refresh());}
+  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_refresh();});}
   Future<void> _refresh()async{await Future.wait([context.read<ClientsProvider>().fetchClients(),context.read<ProjectsProvider>().fetchProjects(),context.read<InvoicesProvider>().fetchInvoices()]);}
   Future<void> _open(Widget page)async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>page));if(mounted)await _refresh();}
   double _remaining(InvoiceModel i)=>(i.totalAmount-i.paidAmount).clamp(0,double.infinity).toDouble();
@@ -71,3 +71,4 @@ class _ClientsScreenState extends State<ClientsScreen> {
     ]));
   }
 }
+

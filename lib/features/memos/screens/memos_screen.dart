@@ -12,7 +12,7 @@ class MemosScreen extends StatefulWidget {
 }
 class _MemosScreenState extends State<MemosScreen> {
   @override
-  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_)=>context.read<MemosProvider>().fetchMemos());}
+  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)context.read<MemosProvider>().fetchMemos();});}
   Future<void> _create()async{
     final saved=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,useSafeArea:true,showDragHandle:true,builder:(_)=>const _MemoSheet());
     if(saved==true&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ المذكرة بنجاح')));
@@ -58,3 +58,4 @@ class _MemoSheetState extends State<_MemoSheet> {
     const SizedBox(height:12),TextFormField(controller:_content,validator:_required,minLines:3,maxLines:6,decoration:const InputDecoration(labelText:'المحتوى',alignLabelWithHint:true)),const SizedBox(height:20),FilledButton(onPressed:_saving?null:_save,child:Text(_saving?'جارٍ الحفظ...':'حفظ المذكرة')),
   ]))));
 }
+

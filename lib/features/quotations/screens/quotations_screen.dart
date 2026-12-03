@@ -19,7 +19,7 @@ class QuotationsScreen extends StatefulWidget {
 class _QuotationsScreenState extends State<QuotationsScreen> {
   String _searchQuery='',_filter='الكل',_sortCriteria='newest';
   @override
-  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_)=>_refresh());}
+  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_refresh();});}
   Future<void> _refresh()async{await Future.wait([context.read<QuotationsProvider>().fetchQuotations(),context.read<ProjectsProvider>().fetchProjects(),context.read<ClientsProvider>().fetchClients()]);}
   String _status(QuotationModel q)=>switch(q.status){'draft'=>'مسودة','approved'=>'معتمد','rejected'=>'مرفوض',_=>q.isActive==1?'نشط':'غير نشط'};
   String _project(String id){for(final p in context.read<ProjectsProvider>().projects){if(p.id==id)return p.name;}return 'مشروع غير متاح';}
@@ -37,7 +37,7 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
         Expanded(child:provider.isLoading?const Center(child:CircularProgressIndicator()):RefreshIndicator(onRefresh:_refresh,child:quotes.isEmpty?ListView(physics:const AlwaysScrollableScrollPhysics(),children:const [Padding(padding:EdgeInsets.all(32),child:Center(child:Text('لا توجد عروض مطابقة')))]):ListView.separated(
           padding:const EdgeInsets.fromLTRB(16,0,16,96),itemCount:quotes.length,separatorBuilder:(_,i)=>const SizedBox(height:12),itemBuilder:(c,i){final q=quotes[i];final code=q.currency.isEmpty?currency:q.currency;
             return BmsSurface(key:ValueKey('quote-${q.id}'),onTap:()=>_open(QuotationDetailsScreen(quotation:q)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Row(children:[Expanded(child:Text(bmsRef('QUO',q.id),textDirection:TextDirection.ltr,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14))),const SizedBox(width:8),BmsBadge(_status(q),color:q.status=='draft'?const Color(0xFFF59E0B):q.status=='rejected'?const Color(0xFFF43F5E):BmsDesign.primary)]),
+              Row(children:[Expanded(child:Text(bmsRef('QUO',q.id),textDirection:TextDirection.ltr,textAlign:TextAlign.right,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14))),const SizedBox(width:8),BmsBadge(_status(q),color:q.status=='draft'?const Color(0xFFF59E0B):q.status=='rejected'?const Color(0xFFF43F5E):BmsDesign.primary)]),
               const SizedBox(height:14),Row(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.folder_open_outlined,size:18,color:BmsDesign.primary),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_project(q.projectId),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),const SizedBox(height:4),Text('العميل: ${_client(q.projectId)}',style:TextStyle(fontSize:11,color:Theme.of(c).colorScheme.onSurfaceVariant))]))]),
               const Divider(height:28),Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('تاريخ العرض',style:TextStyle(fontSize:10,color:Colors.grey)),const SizedBox(height:5),Text((q.quoteDate??q.createdAt??'').split('T').first,textDirection:TextDirection.ltr,style:const TextStyle(fontSize:12))])),
                 const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[const Text('الإجمالي',style:TextStyle(fontSize:10,color:Colors.grey)),const SizedBox(height:5),FittedBox(fit:BoxFit.scaleDown,child:Text('$code ${q.calculatedTotal.toStringAsFixed(2)}',textDirection:TextDirection.ltr,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16,color:BmsDesign.primary)))])),
@@ -47,3 +47,4 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
       ]),floatingActionButtonLocation:FloatingActionButtonLocation.endFloat,floatingActionButton:FloatingActionButton.extended(onPressed:()=>_open(const CreateQuotationScreen()),icon:const Icon(Icons.add),label:const Text('إنشاء عرض'))));
   }
 }
+

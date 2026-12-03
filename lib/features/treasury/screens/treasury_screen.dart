@@ -14,7 +14,7 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
   final _amountController=TextEditingController(),_descController=TextEditingController();
   String _selectedType='deposit',_filter='all';
   @override
-  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_)=>context.read<TreasuryProvider>().fetchTransactions());}
+  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)context.read<TreasuryProvider>().fetchTransactions();});}
   @override
   void dispose(){_amountController.dispose();_descController.dispose();super.dispose();}
   @override
@@ -49,3 +49,4 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
     ]))))));
   }
 }
+

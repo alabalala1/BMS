@@ -12,7 +12,7 @@ class CatalogScreen extends StatefulWidget {
 class _CatalogScreenState extends State<CatalogScreen> {
   String _searchQuery='';
   @override
-  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_)=>context.read<CatalogProvider>().fetchItems());}
+  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)context.read<CatalogProvider>().fetchItems();});}
   Future<void> _edit([CatalogItemModel? item])async{await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,showDragHandle:true,builder:(_)=>_CatalogSheet(item:item));}
   Future<void> _delete(CatalogItemModel item)async{
     final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('حذف البند؟'),content:Text(item.name),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حذف'))]));
@@ -65,3 +65,4 @@ class _CatalogSheetState extends State<_CatalogSheet> {
     const SizedBox(height:12),TextFormField(controller:_description,maxLines:2,decoration:const InputDecoration(labelText:'الوصف (اختياري)')),const SizedBox(height:20),FilledButton(onPressed:_saving?null:_save,child:Text(_saving?'جارٍ الحفظ...':'حفظ البند')),
   ]))));
 }
+

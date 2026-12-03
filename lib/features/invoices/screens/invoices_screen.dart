@@ -20,7 +20,7 @@ class InvoicesScreen extends StatefulWidget {
 class _InvoicesScreenState extends State<InvoicesScreen> {
   String _searchQuery='',_filter='الكل',_sortCriteria='newest';
   @override
-  void initState(){super.initState();_filter=widget.filterOverdue?'متأخرة':widget.filterUnpaid?'غير مدفوعة':'الكل';WidgetsBinding.instance.addPostFrameCallback((_)=>_refresh());}
+  void initState(){super.initState();_filter=widget.filterOverdue?'متأخرة':widget.filterUnpaid?'غير مدفوعة':'الكل';WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_refresh();});}
   Future<void> _refresh()async{await Future.wait([context.read<InvoicesProvider>().fetchInvoices(),context.read<ProjectsProvider>().fetchProjects(),context.read<ClientsProvider>().fetchClients()]);}
   double _remaining(InvoiceModel i)=>(i.totalAmount-i.paidAmount).clamp(0,double.infinity).toDouble();
   bool _late(InvoiceModel i){final due=DateTime.tryParse(i.dueDate??'');return _remaining(i)>.005&&due!=null&&due.isBefore(DateTime.now());}
@@ -41,7 +41,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         Expanded(child:provider.isLoading?const Center(child:CircularProgressIndicator()):RefreshIndicator(onRefresh:_refresh,child:invoices.isEmpty?ListView(physics:const AlwaysScrollableScrollPhysics(),children:const [Padding(padding:EdgeInsets.all(32),child:Center(child:Text('لا توجد فواتير مطابقة')))]):ListView.separated(
           padding:const EdgeInsets.fromLTRB(16,0,16,96),itemCount:invoices.length,separatorBuilder:(_,i)=>const SizedBox(height:12),itemBuilder:(c,index){final i=invoices[index];final code=i.currency.isEmpty?currency:i.currency,remaining=_remaining(i);
             return BmsSurface(key:ValueKey('invoice-${i.id}'),onTap:()=>_open(InvoiceDetailsScreen(invoice:i)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Row(children:[Expanded(child:Text(bmsRef('INV',i.id),textDirection:TextDirection.ltr,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14))),const SizedBox(width:8),Flexible(child:BmsBadge(_status(i),color:_color(i)))]),
+              Row(children:[Expanded(child:Text(bmsRef('INV',i.id),textDirection:TextDirection.ltr,textAlign:TextAlign.right,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14))),const SizedBox(width:8),Flexible(child:BmsBadge(_status(i),color:_color(i)))]),
               const SizedBox(height:14),Row(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.folder_open_outlined,size:18,color:BmsDesign.primary),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_project(i.projectId),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),const SizedBox(height:4),Text('العميل: ${_client(i.projectId)}',style:TextStyle(fontSize:11,color:Theme.of(c).colorScheme.onSurfaceVariant))]))]),
               const SizedBox(height:14),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(minHeight:4,color:BmsDesign.primary,backgroundColor:Theme.of(c).colorScheme.surfaceContainerHighest,value:i.totalAmount>0?(i.paidAmount/i.totalAmount).clamp(0,1):1)),
               const SizedBox(height:16),IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -55,3 +55,4 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   }
   Widget _amount(String label,double value,String currency,Color? color)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(fontSize:10,color:Colors.grey)),const SizedBox(height:6),FittedBox(fit:BoxFit.scaleDown,child:Text(value.toStringAsFixed(2),textDirection:TextDirection.ltr,style:TextStyle(fontSize:14,fontWeight:FontWeight.w800,color:color))),Text(currency,textDirection:TextDirection.ltr,style:const TextStyle(fontSize:9,color:Colors.grey))]);
 }
+
