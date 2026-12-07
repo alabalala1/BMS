@@ -9,6 +9,7 @@ import '../../../core/layout/navigation_state.dart';
 import '../../invoices/screens/create_invoice_screen.dart';
 import '../models/project_document_model.dart';
 import 'workspace_entries.dart';
+import 'project_tab_picker.dart';
 import 'package:provider/provider.dart';
 import '../models/project_model.dart';
 import '../providers/projects_provider.dart';
@@ -50,7 +51,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
   double _totalRepayments = 0.0;
   int _taskCount = 0, _taskDone = 0;
   final _entryKeys = {for (final kind in ['boq','stock','tasks','custody','reports','meetings']) kind: GlobalKey<WorkspaceEntriesState>()};
-  static const _tabs = ['نظرة عامة','تقدير التكلفة','عروض الأسعار','الفواتير','المشتريات','المصروفات','المخازن','المهام','العهد','المستندات','التقارير','الاجتماعات'];
+  static const _tabs = projectWorkspaceTabs;
   Future<void> _progress() async {
     final db = await DatabaseHelper.instance.database;
     final rows = await db.query('project_workspace_entries', where: 'project_id = ? AND kind = ?', whereArgs: [widget.projectId, 'tasks']);
@@ -61,11 +62,10 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
     await Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: page)));
     if (mounted) _progress();
   }
-  void _chooseTab() => showModalBottomSheet<void>(context: context, showDragHandle: true, useSafeArea: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
-    builder: (c) => GridView.builder(shrinkWrap: true, padding: const EdgeInsets.all(16), itemCount: _tabs.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisExtent: 72, crossAxisSpacing: 8, mainAxisSpacing: 8),
-      itemBuilder: (_, i) => OutlinedButton(onPressed: () { _tabController.animateTo(i); Navigator.pop(c); }, child: Text(_tabs[i], textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)))));
+  Future<void> _chooseTab() async {
+    final index = await showProjectTabPicker(context);
+    if (mounted && index != null) _tabController.animateTo(index);
+  }
   Future<void> _newQuote() async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => CreateQuotationScreen(initialProjectId: widget.projectId)));
     if (mounted) context.read<QuotationsProvider>().fetchQuotations();
@@ -106,9 +106,10 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 12, vsync: this);
+    _tabController = TabController(length: _tabs.length, vsync: this);
     _tabController.addListener(() { if (mounted) setState(() {}); });
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _progress();
       Provider.of<ProjectsProvider>(context, listen: false).fetchProjects();
       Provider.of<ClientsProvider>(context, listen: false).fetchClients();
@@ -165,7 +166,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
           Column(children:[TextButton.icon(onPressed:()=>_utility('الشبكة',NetworkTab(projectId:widget.projectId)),icon:const Icon(Icons.router_outlined),label:const Text('إدارة أجهزة الشبكة')),Expanded(child:_entries('stock','المخازن'))]),
           _entries('tasks','المهام'),
           Column(children:[TextButton.icon(onPressed:()=>_utility('التمويل والسلف',_buildFinanceTab()),icon:const Icon(Icons.account_balance_outlined),label:const Text('التمويل والسلف والسداد')),Expanded(child:_entries('custody','العهد'))]),
-          _buildDocumentsTab(), _buildReportsTab(), _entries('meetings','الاجتماعات'),
+          _buildDocumentsTab(), _buildReportsTab(), _entries('meetings','الاجتماعات'), _buildTimelineTab(),
         ])),
       ])),
       floatingActionButton:_contextAction(),
@@ -223,7 +224,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
         ActionChip(label:const Text('عرض سعر'),onPressed:_newQuote),
         ActionChip(label:const Text('فاتورة'),onPressed:_newInvoice),
         ActionChip(label:const Text('المهام'),onPressed:()=>_tabController.animateTo(7)),
-        ActionChip(label:const Text('الجدول الزمني'),onPressed:()=>_utility('الجدول الزمني',_buildTimelineTab())),
+        ActionChip(label:const Text('الجدولة الزمنية'),onPressed:()=>_tabController.animateTo(12)),
         ActionChip(label:const Text('التمويل'),onPressed:()=>_utility('التمويل',_buildFinanceTab())),
       ]),
       const SizedBox(height:16),BmsCard(child:Text(project.notes?.isNotEmpty==true?project.notes!:'لا توجد ملاحظات للمشروع')),
@@ -1066,11 +1067,9 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
   Widget _buildTimelineTab() {
     return Consumer<ProjectsProvider>(
       builder: (context, provider, child) {
-        final project = provider.projects.firstWhere(
-          (p) => p.id == widget.projectId,
-          orElse: () => throw Exception(),
-        );
-
+        final projects = provider.projects.where((p) => p.id == widget.projectId);
+        if (projects.isEmpty) return const Center(child: Text('جار تحميل بيانات المشروع'));
+        final project = projects.first;
         return _TimelineForm(project: project);
       },
     );

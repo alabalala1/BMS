@@ -10,7 +10,11 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   static const String _securePinKey = 'local_pin_code';
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
   
-  final LocalAuthentication _localAuth = LocalAuthentication();
+  final LocalAuthentication _localAuth;
+  late final Future<void> initialization;
+  String _biometricError = '';
+  bool _biometricInProgress = false;
+  String get biometricError => _biometricError;
   
   bool _isAuthenticated = false;
   bool _hasPinSet = false;
@@ -25,8 +29,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool get isBiometricSupported => _isBiometricSupported;
   bool get isBiometricEnabled => _isBiometricEnabled;
 
-  AuthProvider() {
-    _initAuth();
+  AuthProvider({LocalAuthentication? localAuth}) : _localAuth = localAuth ?? LocalAuthentication() {
+    initialization = _initAuth();
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -41,6 +45,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _lastBackgroundTime = DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
+      if (_isInitialized && !_biometricInProgress) refreshBiometricAvailability();
       if (_lastBackgroundTime != null) {
         final difference = DateTime.now().difference(_lastBackgroundTime!);
         if (difference.inMinutes >= 10) {
@@ -63,11 +68,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     _hasPinSet = pin != null && pin.isNotEmpty;
     
-    try {
-      _isBiometricSupported = await _localAuth.isDeviceSupported();
-    } on PlatformException catch (_) {
-      _isBiometricSupported = false;
-    }
+    await refreshBiometricAvailability(notify: false);
     
     _isBiometricEnabled = prefs.getBool(_biometricKey) ?? false;
     
@@ -102,23 +103,57 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  Future<bool> authenticateWithBiometrics({bool ignoreEnabledCheck = false}) async {
-    if (!_isBiometricSupported || (!ignoreEnabledCheck && !_isBiometricEnabled)) return false;
-    
+  Future<void> refreshBiometricAvailability({bool notify = true}) async {
     try {
+      _isBiometricSupported = await _localAuth.canCheckBiometrics &&
+          (await _localAuth.getAvailableBiometrics()).isNotEmpty;
+      _biometricError = _isBiometricSupported ? '' : 'أضف بصمة في إعدادات الجهاز ثم أعد المحاولة.';
+    } on LocalAuthException catch (_) {
+      _isBiometricSupported = false;
+      _biometricError = 'تعذر الوصول إلى البصمة. استخدم رمز PIN.';
+    } on PlatformException catch (_) {
+      _isBiometricSupported = false;
+      _biometricError = 'تعذر الوصول إلى البصمة. استخدم رمز PIN.';
+    }
+    if (notify) notifyListeners();
+  }
+
+  Future<bool> authenticateWithBiometrics({bool ignoreEnabledCheck = false}) async {
+    if (_biometricInProgress) return false;
+    if (!_hasPinSet || (!ignoreEnabledCheck && !_isBiometricEnabled)) {
+      _biometricError = 'ادخل برمز PIN ثم فعّل البصمة من الإعدادات ← حماية البيانات.';
+      return false;
+    }
+    _biometricInProgress = true;
+    try {
+      await refreshBiometricAvailability(notify: false);
+      if (!_isBiometricSupported) return false;
       final authenticated = await _localAuth.authenticate(
-        localizedReason: 'قم بالتحقق للمتابعة',
+        localizedReason: 'تحقق بالبصمة لفتح نظام إدارة الأعمال',
         persistAcrossBackgrounding: true,
-        biometricOnly: false,
+        biometricOnly: true,
       );
-      
       if (authenticated) {
         _isAuthenticated = true;
+        _biometricError = '';
         notifyListeners();
         return true;
       }
+      _biometricError = 'لم يتم التحقق بالبصمة. حاول مجدداً أو استخدم رمز PIN.';
+    } on LocalAuthException catch (error) {
+      _biometricError = switch (error.code) {
+        LocalAuthExceptionCode.noBiometricsEnrolled || LocalAuthExceptionCode.noCredentialsSet =>
+          'أضف بصمة في إعدادات الجهاز ثم أعد المحاولة.',
+        LocalAuthExceptionCode.temporaryLockout || LocalAuthExceptionCode.biometricLockout =>
+          'البصمة مقفلة مؤقتاً. افتح قفل الجهاز ثم حاول، أو استخدم رمز PIN.',
+        LocalAuthExceptionCode.userCanceled || LocalAuthExceptionCode.systemCanceled =>
+          'تم إلغاء التحقق. يمكنك استخدام رمز PIN.',
+        _ => 'تعذر تشغيل البصمة. حاول مجدداً أو استخدم رمز PIN.',
+      };
     } on PlatformException catch (_) {
-      return false;
+      _biometricError = 'تعذر تشغيل البصمة. حاول مجدداً أو استخدم رمز PIN.';
+    } finally {
+      _biometricInProgress = false;
     }
     return false;
   }

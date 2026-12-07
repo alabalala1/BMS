@@ -20,19 +20,31 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && context.read<AuthProvider>().hasPinSet) _biometrics();
+      if (mounted && context.read<AuthProvider>().hasPinSet) _biometrics(automatic: true);
     });
   }
 
   @override
   void dispose() { _shake.dispose(); super.dispose(); }
 
-  Future<void> _biometrics() async {
+  Future<void> _biometrics({bool automatic = false}) async {
     final auth = context.read<AuthProvider>();
-    if (_busy || !auth.isBiometricSupported || !auth.isBiometricEnabled) return;
-    setState(() => _busy = true);
-    try { await auth.authenticateWithBiometrics(); }
-    finally { if (mounted) setState(() => _busy = false); }
+    if (_busy) return;
+    if (!auth.hasPinSet || !auth.isBiometricEnabled) {
+      if (!automatic) setState(() => _error = auth.hasPinSet
+          ? 'ادخل برمز PIN ثم فعّل البصمة من الإعدادات ← حماية البيانات.'
+          : 'أنشئ رمز PIN أولاً، ثم فعّل البصمة من الإعدادات.');
+      return;
+    }
+    setState(() { _busy = true; _error = ''; });
+    try {
+      final authenticated = await auth.authenticateWithBiometrics();
+      if (mounted && !authenticated && !automatic) {
+        setState(() => _error = auth.biometricError);
+      }
+    } catch (_) {
+      if (mounted && !automatic) setState(() => _error = 'تعذر تشغيل البصمة. يمكنك استخدام رمز PIN.');
+    } finally { if (mounted) setState(() => _busy = false); }
   }
 
   void _fail(String message) {
@@ -118,9 +130,9 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
                           child: AnimatedContainer(duration: const Duration(milliseconds: 160), width: 14, height: 14,
                             decoration: BoxDecoration(shape: BoxShape.circle, color: i < _pin.length ? BmsDesign.primaryOf(context) : border)))))))))),
                 const SizedBox(height: 16),
-                SizedBox(height: 24, child: _busy
+                ConstrainedBox(constraints: const BoxConstraints(minHeight: 24), child: _busy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(_error, semanticsLabel: _error, style: const TextStyle(color: Color(0xFFF43F5E), fontSize: 12))),
+                  : Text(_error, textAlign: TextAlign.center, semanticsLabel: _error, style: const TextStyle(color: Color(0xFFF43F5E), fontSize: 12))),
               ])),
               Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 310),
                 child: Directionality(textDirection: TextDirection.ltr, child: GridView.builder(
@@ -129,7 +141,7 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
                   itemBuilder: (context, index) {
                     final value = index < 9 ? '${index + 1}' : index == 9 ? 'bio' : index == 10 ? '0' : 'back';
                     final bio = value == 'bio';
-                    final enabled = !_busy && (!bio || bioEnabled);
+                    final enabled = !_busy;
                     return Semantics(button: true, label: bio ? 'البصمة' : value == 'back' ? 'حذف الرقم الأخير' : value,
                       child: Material(color: bio ? BmsDesign.tintOf(context) : theme.colorScheme.surface,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: border)),

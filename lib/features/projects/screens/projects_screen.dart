@@ -116,10 +116,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 10), filled: true, fillColor: Theme.of(context).colorScheme.surface,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _border(context))))),
           const SizedBox(height: 10),
-          SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: _filters.map((f) => Padding(
+          Wrap(spacing: 8, runSpacing: 8, children: _filters.map((f) => Padding(
             padding: const EdgeInsetsDirectional.only(end: 8), child: ChoiceChip(label: Text(f, style: const TextStyle(fontSize: 11)),
               selected: _filter == f, onSelected: (_) => setState(() => _filter = f), selectedColor: BmsDesign.tintOf(context),
-              labelStyle: TextStyle(color: _filter == f ? BmsDesign.primaryOf(context) : null), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))))).toList())),
+              labelStyle: TextStyle(color: _filter == f ? BmsDesign.primaryOf(context) : null), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))))).toList()),
           const SizedBox(height: 12),
           if (_loadError != null) Text(_loadError!),
         ]))),

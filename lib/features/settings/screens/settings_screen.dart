@@ -670,6 +670,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           bool authenticated = await auth.authenticateWithBiometrics(ignoreEnabledCheck: true);
                           if (authenticated) {
                             await auth.setBiometricEnabled(true);
+                          } else if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(auth.biometricError)));
                           }
                         } else {
                           await auth.setBiometricEnabled(false);
