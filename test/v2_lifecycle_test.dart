@@ -1,3 +1,4 @@
+import 'package:my_erp_andriod/features/settings/providers/settings_provider.dart';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart';
@@ -66,6 +67,17 @@ void main() {
     await expectLater(invoices.addPayment(inv.id,151,'cash',null,null,treasuryAmount:40),throwsStateError);
     expect((await db.query('payments')).length,1);
     expect((await db.query('capital_log')).length,1);
+  });
+  test('Identity and shared template persist across settings reloads', () async {
+    final settings = SettingsProvider();
+    await settings.loadSettings();
+    await settings.updateMultipleSettings({'brand_color':'3498DB','document_template':'classic'});
+    final reloaded = SettingsProvider();
+    await reloaded.loadSettings();
+    expect(reloaded.getSetting('brand_color', ''), '3498DB');
+    expect(reloaded.getSetting('document_template', ''), 'classic');
+    expect(reloaded.brandColor.toARGB32(), 0xFF3498DB);
+    settings.dispose(); reloaded.dispose();
   });
 }
 
