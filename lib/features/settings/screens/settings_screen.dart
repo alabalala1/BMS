@@ -460,7 +460,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               onTap: () => setState(() => _brandColorCtrl.text = hex),
               child: Container(width: 42, height: 42,
                 decoration: BoxDecoration(color: Color(0xFF000000 | int.parse(hex, radix: 16)), shape: BoxShape.circle,
-                  border: Border.all(color: Theme.of(context).colorScheme.onSurface, width: _brandColorCtrl.text.toUpperCase() == hex ? 3 : 0)))),
+                  border: Border.all(color: Theme.of(context).colorScheme.onSurface, width: _brandColorCtrl.text.toUpperCase() == hex ? 3 : 0))))),
       ]),
     ]);
   }
