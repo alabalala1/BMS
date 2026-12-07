@@ -92,7 +92,7 @@ class WorkspaceEntriesState extends State<WorkspaceEntries> {
     final cost = _rows.fold(0.0, (s, r) => s + _n(r, 'qty') * _n(r, 'cost'));
     final price = _rows.fold(0.0, (s, r) => s + _n(r, 'qty') * _n(r, 'cost') * (1 + _n(r, 'margin') / 100));
     return RefreshIndicator(onRefresh: reload, child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), physics: const AlwaysScrollableScrollPhysics(), children: [
-      if (widget.kind == 'boq') Container(padding: const EdgeInsets.all(20), margin: const EdgeInsets.only(bottom: 16), decoration: BoxDecoration(color: BmsDesign.primary, borderRadius: BorderRadius.circular(22)),
+      if (widget.kind == 'boq') Container(padding: const EdgeInsets.all(20), margin: const EdgeInsets.only(bottom: 16), decoration: BoxDecoration(color: BmsDesign.primaryOf(context), borderRadius: BorderRadius.circular(22)),
         child: DefaultTextStyle(style: const TextStyle(color: Colors.white, fontFamily: 'Cairo'), child: Column(children: [
           bmsAmountRow('إجمالي التكلفة', '${cost.toStringAsFixed(2)} ${widget.currency}'),
           bmsAmountRow('صافي الهامش التقديري', '${(price-cost).toStringAsFixed(2)} ${widget.currency}'),

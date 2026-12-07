@@ -14,12 +14,12 @@ class BmsCard extends StatelessWidget {
 }
 class BmsBadge extends StatelessWidget {
   final String text;
-  final Color color;
-  const BmsBadge(this.text, {super.key, this.color = BmsDesign.primary});
+  final Color? color;
+  const BmsBadge(this.text, {super.key, this.color});
   @override
   Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
-    child: Text(text, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)));
+    decoration: BoxDecoration(color: (color ?? BmsDesign.primaryOf(context)).withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
+    child: Text(text, style: TextStyle(color: color ?? BmsDesign.primaryOf(context), fontSize: 10, fontWeight: FontWeight.w800)));
 }
 Widget bmsAmountRow(String title, String amount, {Color? color}) => Padding(padding: const EdgeInsets.symmetric(vertical: 6),
   child: Row(children: [Expanded(child: Text(title)), const SizedBox(width: 10), Flexible(child: Text(amount,

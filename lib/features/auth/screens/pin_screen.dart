@@ -82,7 +82,7 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final theme = BmsDesign.theme(dark);
+    final theme = BmsDesign.theme(dark, brand: BmsDesign.primaryOf(context));
     final border = dark ? BmsDesign.darkBorder : BmsDesign.lightBorder;
     final bioEnabled = auth.hasPinSet && auth.isBiometricSupported && auth.isBiometricEnabled;
     final subtitle = auth.hasPinSet
@@ -97,9 +97,9 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
             child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Column(children: [
                 Container(width: 72, height: 72,
-                  decoration: BoxDecoration(color: BmsDesign.primary,
+                  decoration: BoxDecoration(color: BmsDesign.primaryOf(context),
                     borderRadius: BorderRadius.circular(24),
-                    boxShadow: [BoxShadow(color: BmsDesign.primary.withValues(alpha: .2), blurRadius: 24, offset: const Offset(0, 8))]),
+                    boxShadow: [BoxShadow(color: BmsDesign.primaryOf(context).withValues(alpha: .2), blurRadius: 24, offset: const Offset(0, 8))]),
                   child: const Icon(Icons.view_in_ar_rounded, color: Colors.white, size: 38)),
                 const SizedBox(height: 20),
                 Text('نظام إدارة الأعمال', textAlign: TextAlign.center,
@@ -116,7 +116,7 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
                       children: List.generate(6, (i) => Padding(padding: EdgeInsets.only(left: i == 0 ? 0 : 14),
                         child: AnimatedScale(scale: i < _pin.length ? 1.1 : 1, duration: const Duration(milliseconds: 160),
                           child: AnimatedContainer(duration: const Duration(milliseconds: 160), width: 14, height: 14,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: i < _pin.length ? BmsDesign.primary : border)))))))))),
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: i < _pin.length ? BmsDesign.primaryOf(context) : border)))))))))),
                 const SizedBox(height: 16),
                 SizedBox(height: 24, child: _busy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -131,13 +131,13 @@ class _PinScreenState extends State<PinScreen> with SingleTickerProviderStateMix
                     final bio = value == 'bio';
                     final enabled = !_busy && (!bio || bioEnabled);
                     return Semantics(button: true, label: bio ? 'البصمة' : value == 'back' ? 'حذف الرقم الأخير' : value,
-                      child: Material(color: bio ? (dark ? const Color(0xFF123C3B) : BmsDesign.primaryContainer) : theme.colorScheme.surface,
+                      child: Material(color: bio ? BmsDesign.tintOf(context) : theme.colorScheme.surface,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: border)),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(onTap: enabled ? () => _key(value) : null,
                           child: Center(child: bio ? Opacity(opacity: bioEnabled ? 1 : .4, child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.fingerprint, color: BmsDesign.primary, size: 28),
-                            Text('البصمة', style: theme.textTheme.labelSmall?.copyWith(fontSize: 10, fontWeight: FontWeight.bold, color: BmsDesign.primary)),
+                            Icon(Icons.fingerprint, color: BmsDesign.primaryOf(context), size: 28),
+                            Text('البصمة', style: theme.textTheme.labelSmall?.copyWith(fontSize: 10, fontWeight: FontWeight.bold, color: BmsDesign.primaryOf(context))),
                           ])) : value == 'back' ? const Icon(Icons.backspace_outlined, size: 24)
                             : Text(value, style: theme.textTheme.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w800))))));
                   })))),

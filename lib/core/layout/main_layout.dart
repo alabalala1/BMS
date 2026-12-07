@@ -75,7 +75,7 @@ class _MainLayoutState extends State<MainLayout> {
             });
           },
           type: BottomNavigationBarType.fixed,
-          selectedItemColor: const Color(0xFF0D9488),
+          selectedItemColor: Theme.of(context).colorScheme.primary,
           unselectedItemColor: Colors.grey,
           selectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.w800),
           unselectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 10),
@@ -92,7 +92,7 @@ class _MainLayoutState extends State<MainLayout> {
       // الرئيسية
       return FloatingActionButton(
         tooltip: 'إنشاء سريع',
-        backgroundColor: const Color(0xFF0D9488),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onPressed: () {

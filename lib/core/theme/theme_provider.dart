@@ -23,8 +23,8 @@ class ThemeProvider with ChangeNotifier {
     _isDarkMode = prefs.getBool('isDarkMode') ?? false;
     int themeIndex = prefs.getInt('appTheme') ?? 0;
     int styleIndex = prefs.getInt('designStyle') ?? 0;
-    _currentTheme = AppTheme.values[themeIndex];
-    _currentStyle = DesignStyle.values[styleIndex];
+    _currentTheme = AppTheme.values[themeIndex.clamp(0, AppTheme.values.length - 1)];
+    _currentStyle = DesignStyle.values[styleIndex.clamp(0, DesignStyle.values.length - 1)];
     notifyListeners();
   }
 
@@ -49,21 +49,13 @@ class ThemeProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  ThemeData getTheme() {
-    ThemeData baseTheme;
-    switch (_currentTheme) {
-      case AppTheme.youthTheme:
-        baseTheme = _buildYouthTheme();
-        break;
-      case AppTheme.feminineTheme:
-        baseTheme = _buildFeminineTheme();
-        break;
-      case AppTheme.defaultTheme:
-        baseTheme = _buildDefaultTheme();
-        break;
-    }
-
-    return _applyDesignStyle(baseTheme);
+  ThemeData getTheme({Color? primaryColor}) {
+    final legacy = switch (_currentTheme) {
+      AppTheme.youthTheme => const Color(0xFFFF5722),
+      AppTheme.feminineTheme => const Color(0xFFE91E63),
+      _ => BmsDesign.primary,
+    };
+    return _applyDesignStyle(BmsDesign.theme(_isDarkMode, brand: primaryColor ?? legacy));
   }
 
   ThemeData _applyDesignStyle(ThemeData base) {
@@ -128,46 +120,4 @@ class ThemeProvider with ChangeNotifier {
     }
   }
 
-  ThemeData _buildDefaultTheme() => BmsDesign.theme(_isDarkMode);
-
-  ThemeData _buildYouthTheme() {
-    return ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFFFF5722), // Vibrant Orange/Deep Orange
-        brightness: _isDarkMode ? Brightness.dark : Brightness.light,
-      ),
-      useMaterial3: true,
-      fontFamily: 'Tajawal',
-      appBarTheme: AppBarTheme(
-        backgroundColor: _isDarkMode ? Colors.black : Colors.orange[50],
-        foregroundColor: _isDarkMode ? Colors.white : Colors.black87,
-        elevation: 0,
-      ),
-      cardTheme: const CardThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
-        elevation: 2,
-      ),
-    );
-  }
-
-  ThemeData _buildFeminineTheme() {
-    return ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFFE91E63), // Soft Pink
-        brightness: _isDarkMode ? Brightness.dark : Brightness.light,
-      ),
-      useMaterial3: true,
-      fontFamily: 'Tajawal',
-      appBarTheme: AppBarTheme(
-        backgroundColor: _isDarkMode ? Colors.pink[900] : Colors.pink[50],
-        foregroundColor: _isDarkMode ? Colors.white : Colors.black87,
-        elevation: 0,
-      ),
-      cardTheme: const CardThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
-        elevation: 1,
-      ),
-    );
-  }
 }
-

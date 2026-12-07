@@ -8,7 +8,7 @@ import '../../clients/screens/add_client_screen.dart';
 Future<void> showProjectCreateSheet(BuildContext context) => showModalBottomSheet<void>(
   context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
-  builder: (_) => Theme(data: BmsDesign.theme(Theme.of(context).brightness == Brightness.dark), child: const _ProjectCreateSheet()));
+  builder: (_) => Theme(data: BmsDesign.theme(Theme.of(context).brightness == Brightness.dark, brand: BmsDesign.primaryOf(context)), child: const _ProjectCreateSheet()));
 
 class _ProjectCreateSheet extends StatefulWidget {
   const _ProjectCreateSheet();
@@ -61,7 +61,7 @@ class _ProjectCreateSheetState extends State<_ProjectCreateSheet> {
         OutlinedButton.icon(onPressed: _saving ? null : () => _date(true), icon: const Icon(Icons.calendar_today), label: Text('تاريخ البدء: ${_start?.toIso8601String().split('T').first ?? 'اختياري'}')),
         OutlinedButton.icon(onPressed: _saving ? null : () => _date(false), icon: const Icon(Icons.event), label: Text('تاريخ التسليم: ${_end?.toIso8601String().split('T').first ?? 'اختياري'}')),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _saving ? null : _save, style: FilledButton.styleFrom(backgroundColor: BmsDesign.primary, minimumSize: const Size.fromHeight(50)),
+        FilledButton(onPressed: _saving ? null : _save, style: FilledButton.styleFrom(backgroundColor: BmsDesign.primaryOf(context), minimumSize: const Size.fromHeight(50)),
           child: Text(_saving ? 'جارٍ الحفظ...' : 'إنشاء المشروع')),
       ]))));
   }

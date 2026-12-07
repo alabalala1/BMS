@@ -7,7 +7,7 @@ class BmsPage extends StatelessWidget {
   final WidgetBuilder builder;
   const BmsPage({super.key,required this.builder});
   @override
-  Widget build(BuildContext context) => Theme(data:BmsDesign.theme(context.watch<ThemeProvider>().isDarkMode),child:Builder(builder:builder));
+  Widget build(BuildContext context) => Theme(data:BmsDesign.theme(context.watch<ThemeProvider>().isDarkMode, brand: BmsDesign.primaryOf(context)),child:Builder(builder:builder));
 }
 class BmsSurface extends StatelessWidget {
   final Widget child;
@@ -37,13 +37,13 @@ class BmsFilters extends StatelessWidget {
   const BmsFilters({super.key,required this.labels,required this.selected,required this.onSelected});
   @override
   Widget build(BuildContext context) => SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:labels.map((label)=>Padding(padding:const EdgeInsetsDirectional.only(end:8),
-    child:ChoiceChip(label:Text(label,style:TextStyle(fontSize:11,color:selected==label?BmsDesign.primary:null)),selected:selected==label,onSelected:(_)=>onSelected(label),
-      selectedColor:Theme.of(context).brightness==Brightness.dark?const Color(0xFF123C3B):BmsDesign.primaryContainer,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))))).toList()));
+    child:ChoiceChip(label:Text(label,style:TextStyle(fontSize:11,color:selected==label?BmsDesign.primaryOf(context):null)),selected:selected==label,onSelected:(_)=>onSelected(label),
+      selectedColor:BmsDesign.tintOf(context),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))))).toList()));
 }
 Future<String?> bmsSortSheet(BuildContext context,String selected,Map<String,String> options) => showModalBottomSheet<String>(context:context,useSafeArea:true,showDragHandle:true,
   builder:(c)=>SingleChildScrollView(child:Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Column(mainAxisSize:MainAxisSize.min,children:[
     const ListTile(title:Text('الترتيب والتصفية',style:TextStyle(fontWeight:FontWeight.w800))),
-    ...options.entries.map((o)=>ListTile(title:Text(o.value),trailing:selected==o.key?const Icon(Icons.check_circle,color:BmsDesign.primary):const Icon(Icons.circle_outlined),onTap:()=>Navigator.pop(c,o.key))),
+    ...options.entries.map((o)=>ListTile(title:Text(o.value),trailing:selected==o.key?Icon(Icons.check_circle,color:BmsDesign.primaryOf(context)):const Icon(Icons.circle_outlined),onTap:()=>Navigator.pop(c,o.key))),
   ]))));
 String bmsRef(String prefix,String id) => '#$prefix-${id.length>8?id.substring(0,8).toUpperCase():id.toUpperCase()}';
 DateTime bmsDate(String? value) => DateTime.tryParse(value??'')??DateTime.fromMillisecondsSinceEpoch(0);

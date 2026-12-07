@@ -83,10 +83,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       };
       return matchesSearch && matchesFilter;
     }).toList();
-    return Theme(data: BmsDesign.theme(dark), child: Builder(builder: (context) => Scaffold(
+    return Theme(data: BmsDesign.theme(dark, brand: BmsDesign.primaryOf(context)), child: Builder(builder: (context) => Scaffold(
       appBar: AppBar(
         leading: Padding(padding: const EdgeInsets.all(10), child: CircleAvatar(
-          backgroundColor: BmsDesign.primaryContainer, child: const Text('م', style: TextStyle(color: BmsDesign.primary, fontWeight: FontWeight.w800)))),
+          backgroundColor: BmsDesign.tintOf(context), child: Text('م', style: TextStyle(color: BmsDesign.primaryOf(context), fontWeight: FontWeight.w800)))),
         title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('نظام إدارة الأعمال • BMS', style: TextStyle(fontSize: 10)),
           Text('إدارة المشاريع', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
@@ -118,8 +118,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           const SizedBox(height: 10),
           SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: _filters.map((f) => Padding(
             padding: const EdgeInsetsDirectional.only(end: 8), child: ChoiceChip(label: Text(f, style: const TextStyle(fontSize: 11)),
-              selected: _filter == f, onSelected: (_) => setState(() => _filter = f), selectedColor: BmsDesign.primaryContainer,
-              labelStyle: TextStyle(color: _filter == f ? BmsDesign.primary : null), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))))).toList())),
+              selected: _filter == f, onSelected: (_) => setState(() => _filter = f), selectedColor: BmsDesign.tintOf(context),
+              labelStyle: TextStyle(color: _filter == f ? BmsDesign.primaryOf(context) : null), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))))).toList())),
           const SizedBox(height: 12),
           if (_loadError != null) Text(_loadError!),
         ]))),
@@ -128,7 +128,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         else SliverPadding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 100), sliver: SliverList(delegate: SliverChildBuilderDelegate(
           (context, i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _card(context, list[i])), childCount: list.length))),
       ])),
-      floatingActionButton: FloatingActionButton.extended(backgroundColor: BmsDesign.primary, foregroundColor: Colors.white,
+      floatingActionButton: FloatingActionButton.extended(backgroundColor: BmsDesign.primaryOf(context), foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onPressed: () async { await showProjectCreateSheet(context); if (mounted) await _refresh(); },
         icon: const Icon(Icons.add), label: const Text('مشروع جديد')),
@@ -138,7 +138,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   Widget _metric(BuildContext c, String label, int value, IconData icon, double width) => Container(
     width: (width - 10) / 2, padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(color: Theme.of(c).colorScheme.surface, border: Border.all(color: _border(c)), borderRadius: BorderRadius.circular(16)),
-    child: Row(children: [Icon(icon, color: BmsDesign.primary, size: 22), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+    child: Row(children: [Icon(icon, color: BmsDesign.primaryOf(context), size: 22), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
       children: [Text('$value', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)), Text(label, style: const TextStyle(fontSize: 10))]))]));
   Future<void> _open(ProjectModel p) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => ProjectWorkspaceScreen(projectId: p.id, projectName: p.name, clientName: _client(p))));
@@ -154,7 +154,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     String money(double n) => '${n.toStringAsFixed(2)} $currency';
     final counts = _taskCounts[p.id] ?? [0,0];
     final progress = p.status == 'completed' ? 1.0 : counts[0] > 0 ? counts[1]/counts[0] : 0.0;
-    final color = _late(p) ? const Color(0xFFF43F5E) : BmsDesign.primary;
+    final color = _late(p) ? const Color(0xFFF43F5E) : BmsDesign.primaryOf(context);
     return Material(color: Theme.of(c).colorScheme.surface, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: _border(c))),
       clipBehavior: Clip.antiAlias, child: InkWell(onTap: () => _open(p), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -163,7 +163,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         ])), Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: color.withValues(alpha: .1), borderRadius: BorderRadius.circular(20)),
           child: Text(_late(p) ? 'متأخر' : _status(p), style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold)))]),
         const SizedBox(height: 14),
-        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: BmsDesign.primary.withValues(alpha: .06), borderRadius: BorderRadius.circular(14)), child: Row(children: [
+        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: BmsDesign.primaryOf(context).withValues(alpha: .06), borderRadius: BorderRadius.circular(14)), child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('الميزانية / القيمة', style: TextStyle(fontSize: 10)),
             Text(p.budget != null ? money(p.budget!) : 'غير محددة', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
@@ -171,7 +171,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           ])), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('المصروفات / المحصل', style: TextStyle(fontSize: 10)),
             Text(money(expenses), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            Text('المحصل: ${money(collected)}', style: const TextStyle(fontSize: 10, color: BmsDesign.primary)),
+            Text('المحصل: ${money(collected)}', style: TextStyle(fontSize: 10, color: BmsDesign.primaryOf(context))),
           ])),
         ])),
         const SizedBox(height: 14),
@@ -179,7 +179,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           Text(counts[0] == 0 && p.status != 'completed' ? 'غير مسجلة' : ((progress*100).toStringAsFixed(0) + '%'), style: const TextStyle(fontSize: 11))]),
         const SizedBox(height: 6),
         ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(minHeight: 8, value: progress,
-          color: BmsDesign.primary, backgroundColor: _border(c))),
+          color: BmsDesign.primaryOf(context), backgroundColor: _border(c))),
         const SizedBox(height: 14),
         Row(children: [const Icon(Icons.calendar_today_outlined, size: 14), const SizedBox(width: 6),
           Expanded(child: Text('التسليم: ${p.timelineEndDate?.split('T').first ?? 'غير محدد'}', style: const TextStyle(fontSize: 10))),

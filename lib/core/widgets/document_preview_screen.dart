@@ -36,7 +36,7 @@ class _DocumentPreviewScreenState extends State<DocumentPreviewScreen> {
     body: FutureBuilder<File>(future: _file, builder: (context, snapshot) {
       if (snapshot.hasError) return Center(child: FilledButton(onPressed: () => setState(() => _file = widget.generate()), child: const Text('إعادة المحاولة')));
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-      return Theme(data: BmsDesign.theme(false), child: PdfPreview(
+      return Theme(data: BmsDesign.theme(false, brand: BmsDesign.primaryOf(context)), child: PdfPreview(
         build: (_) => snapshot.data!.readAsBytes(), pdfFileName: widget.filename,
         allowPrinting: false, allowSharing: false, useActions: false,
         canChangeOrientation: false, canChangePageFormat: false, canDebug: false,

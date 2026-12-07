@@ -95,18 +95,18 @@ class _QuotationDetailsScreenState extends State<QuotationDetailsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('تفاصيل العرض'), actions: [
         if (_quote.status != 'approved') IconButton(tooltip:'حذف', onPressed: _busy ? null : _delete, icon: const Icon(Icons.delete_outline,color:Color(0xFFF43F5E))),
-        IconButton(tooltip:'معاينة A4', onPressed: _loading ? null : _preview, icon: const Icon(Icons.description_outlined,color:BmsDesign.primary)),
+        IconButton(tooltip:'معاينة A4', onPressed: _loading ? null : _preview, icon: Icon(Icons.description_outlined,color:BmsDesign.primaryOf(context))),
         if (_quote.status != 'approved') IconButton(tooltip:'تعديل', onPressed: _busy ? null : () => _edit(), icon: const Icon(Icons.edit_outlined)),
         IconButton(tooltip:'مشاركة', onPressed: _loading ? null : _share, icon: const Icon(Icons.share_outlined)),
       ]),
       body: _loading ? const Center(child:CircularProgressIndicator()) : _error != null ? Center(child:TextButton(onPressed:_load,child:Text(_error!))) : ListView(padding:const EdgeInsets.all(16),children:[
         BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Row(children:[Expanded(child:Text(_ref,textDirection:TextDirection.ltr,style:const TextStyle(color:BmsDesign.primary,fontWeight:FontWeight.w800,fontSize:17))),BmsBadge(_status)]),
+          Row(children:[Expanded(child:Text(_ref,textDirection:TextDirection.ltr,style:TextStyle(color:BmsDesign.primaryOf(context),fontWeight:FontWeight.w800,fontSize:17))),BmsBadge(_status)]),
           const Divider(height:28), Text('العميل: $_client'),const SizedBox(height:10),Text('التاريخ: ${(_quote.quoteDate ?? _quote.createdAt ?? '').split('T').first}'),
         ])),
         const Text('البنود',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),const SizedBox(height:12),
         ..._items.map((i)=>BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(i.itemName,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:8),Text('${i.qty} ${i.unit} × ${i.unitPrice.toStringAsFixed(2)} $_currency'),if(i.itemDiscount>0) Text('خصم البند: ${i.itemDiscount.toStringAsFixed(2)}'),Align(alignment:AlignmentDirectional.centerEnd,child:BmsBadge('${i.total.toStringAsFixed(2)} $_currency'))]))),
-        Container(padding:const EdgeInsets.all(24),decoration:BoxDecoration(gradient:const LinearGradient(colors:[BmsDesign.primary,Color(0xFF0F766E)]),borderRadius:BorderRadius.circular(24)),child:DefaultTextStyle(style:const TextStyle(color:Colors.white,fontFamily:'Cairo'),child:Column(children:[
+        Container(padding:const EdgeInsets.all(24),decoration:BoxDecoration(gradient:LinearGradient(colors:[BmsDesign.primaryOf(context),BmsDesign.deepOf(context)]),borderRadius:BorderRadius.circular(24)),child:DefaultTextStyle(style:const TextStyle(color:Colors.white,fontFamily:'Cairo'),child:Column(children:[
           bmsAmountRow('المجموع','${_items.fold(0.0,(s,i)=>s+i.total).toStringAsFixed(2)} $_currency'),bmsAmountRow('الخصم','${_quote.discount.toStringAsFixed(2)} $_currency'),const Divider(color:Colors.white24),bmsAmountRow('الإجمالي النهائي','${_quote.calculatedTotal.toStringAsFixed(2)} $_currency'),
         ]))),
         if ((_quote.notes ?? '').isNotEmpty) Padding(padding:const EdgeInsets.symmetric(vertical:16),child:Text(_quote.notes!)),

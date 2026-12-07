@@ -54,12 +54,12 @@ class MyBmsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ThemeProvider>(
-      builder: (context, themeProvider, child) {
+    return Consumer2<ThemeProvider, SettingsProvider>(
+      builder: (context, themeProvider, settingsProvider, child) {
         return MaterialApp(
           title: 'My BMS',
           debugShowCheckedModeBanner: false,
-          theme: themeProvider.getTheme(),
+          theme: themeProvider.getTheme(primaryColor: settingsProvider.brandColor),
           builder: (context, child) {
             return Directionality(
               textDirection: TextDirection.rtl, // RTL for Arabic interface

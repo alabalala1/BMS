@@ -32,7 +32,7 @@ class _InvoiceDetailsScreenState extends State<InvoiceDetailsScreen> {
   double get _paid=>_payments.fold(0,(s,p)=>s+p.amount);
   double get _remaining=>(_invoice.totalAmount-_paid).clamp(0,double.infinity).toDouble();
   String get _status=>_remaining<=.005 ? 'مدفوعة بالكامل' : _paid>0 ? 'مدفوعة جزئياً' : 'غير مدفوعة';
-  Color get _statusColor=>_remaining<=.005 ? BmsDesign.primary : _paid>0 ? const Color(0xFFF59E0B) : const Color(0xFFF43F5E);
+  Color get _statusColor=>_remaining<=.005 ? BmsDesign.primaryOf(context) : _paid>0 ? const Color(0xFFF59E0B) : const Color(0xFFF43F5E);
   String get _ref=>'INV-${_invoice.id.length>8 ? _invoice.id.substring(0,8).toUpperCase() : _invoice.id}';
   String get _client {
     for(final p in context.read<ProjectsProvider>().projects){if(p.id==_invoice.projectId){for(final c in context.read<ClientsProvider>().clients){if(c.id==p.clientId)return c.name;}}}return 'عميل غير متاح';
@@ -71,23 +71,23 @@ class _InvoiceDetailsScreenState extends State<InvoiceDetailsScreen> {
     String money(double n)=>'${n.toStringAsFixed(2)} $_currency';
     return Scaffold(appBar:AppBar(title:const Text('تفاصيل الفاتورة',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800)),actions:[
       if(!_loading&&_paid==0)IconButton(tooltip:'حذف',onPressed:_delete,icon:const Icon(Icons.delete_outline,color:Color(0xFFF43F5E))),
-      IconButton(tooltip:'معاينة A4',onPressed:_loading?null:_preview,icon:const Icon(Icons.description_outlined,color:BmsDesign.primary)),
+      IconButton(tooltip:'معاينة A4',onPressed:_loading?null:_preview,icon:Icon(Icons.description_outlined,color:BmsDesign.primaryOf(context))),
       IconButton(tooltip:'رمز مرجع الفاتورة',onPressed:_loading?null:()=>SalesDocument.showQr(context,jsonEncode({'ref':_ref,'currency':_currency,'total':_invoice.totalAmount})),icon:const Icon(Icons.qr_code)),
       IconButton(tooltip:'مشاركة',onPressed:_loading?null:_share,icon:const Icon(Icons.share_outlined)),
     ]),body:_loading?const Center(child:CircularProgressIndicator()):_error!=null?Center(child:TextButton(onPressed:_load,child:Text(_error!))):RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[
       BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Wrap(spacing:12,runSpacing:8,alignment:WrapAlignment.spaceBetween,children:[Text(_ref,textDirection:TextDirection.ltr,style:const TextStyle(color:BmsDesign.primary,fontWeight:FontWeight.w800,fontSize:18)),BmsBadge(_status,color:_statusColor)]),
+        Wrap(spacing:12,runSpacing:8,alignment:WrapAlignment.spaceBetween,children:[Text(_ref,textDirection:TextDirection.ltr,style:TextStyle(color:BmsDesign.primaryOf(context),fontWeight:FontWeight.w800,fontSize:18)),BmsBadge(_status,color:_statusColor)]),
         const Divider(height:28),Text('العميل: $_client'),Text('المشروع: $_project'),const SizedBox(height:12),Text('تاريخ الإصدار: ${(_invoice.createdAt??'').split('T').first}'),
       ])),
-      BmsCard(child:Column(children:[bmsAmountRow('إجمالي الفاتورة',money(_invoice.totalAmount)),bmsAmountRow('المدفوع',money(_paid),color:BmsDesign.primary),const SizedBox(height:12),
-        ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(minHeight:8,value:_invoice.totalAmount>0?(_paid/_invoice.totalAmount).clamp(0,1):1,color:BmsDesign.primary)),
-        const Divider(height:28),bmsAmountRow('المتبقي للتحصيل',money(_remaining),color:_remaining<=.005?BmsDesign.primary:const Color(0xFFF43F5E)),
+      BmsCard(child:Column(children:[bmsAmountRow('إجمالي الفاتورة',money(_invoice.totalAmount)),bmsAmountRow('المدفوع',money(_paid),color:BmsDesign.primaryOf(context)),const SizedBox(height:12),
+        ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(minHeight:8,value:_invoice.totalAmount>0?(_paid/_invoice.totalAmount).clamp(0,1):1,color:BmsDesign.primaryOf(context))),
+        const Divider(height:28),bmsAmountRow('المتبقي للتحصيل',money(_remaining),color:_remaining<=.005?BmsDesign.primaryOf(context):const Color(0xFFF43F5E)),
       ])),
       const Text('البنود',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),const SizedBox(height:12),
       ..._items.map((i)=>BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(i.itemName,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:8),Text('${i.qty} × ${i.unitPrice.toStringAsFixed(2)} $_currency'),Align(alignment:AlignmentDirectional.centerEnd,child:BmsBadge(money(i.total)))]))),
       if(_payments.isNotEmpty)...[
         const Text('سجل الدفعات المحصلة',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),const SizedBox(height:12),
-        ..._payments.map((p)=>BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[bmsAmountRow((p.paymentDate??'').split('T').first,money(p.amount),color:BmsDesign.primary),Text({'cash':'نقدي','transfer':'حوالة','deposit':'إيداع','check':'شيك'}[p.paymentMethod]??p.paymentMethod),if((p.transactionId??'').isNotEmpty)Text('المرجع: ${p.transactionId}'),if((p.notes??'').isNotEmpty)Text(p.notes!)]))),
+        ..._payments.map((p)=>BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[bmsAmountRow((p.paymentDate??'').split('T').first,money(p.amount),color:BmsDesign.primaryOf(context)),Text({'cash':'نقدي','transfer':'حوالة','deposit':'إيداع','check':'شيك'}[p.paymentMethod]??p.paymentMethod),if((p.transactionId??'').isNotEmpty)Text('المرجع: ${p.transactionId}'),if((p.notes??'').isNotEmpty)Text(p.notes!)]))),
       ],
     ])),bottomNavigationBar:_loading||_remaining<=.005?null:SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:FilledButton.icon(style:FilledButton.styleFrom(minimumSize:const Size.fromHeight(50)),onPressed:_payment,icon:const Icon(Icons.add_card_outlined),label:const Text('تسجيل دفعة (تحصيل)')))));
   }

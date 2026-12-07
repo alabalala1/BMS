@@ -15,8 +15,8 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context)=>BmsPage(builder:(c)=>Scaffold(appBar:AppBar(centerTitle:true,title:const Text('المزيد',style:TextStyle(fontSize:17,fontWeight:FontWeight.w800))),
     body:ListView(padding:const EdgeInsets.fromLTRB(16,16,16,32),children:[
       _tile(c,'العملاء',Icons.people_outline,const Color(0xFF0EA5E9),()=>_open(c,const ClientsScreen())),
-      _tile(c,'الكتالوج',Icons.inventory_2_outlined,BmsDesign.primary,()=>_open(c,const CatalogScreen())),
-      _tile(c,'الخزينة ورأس المال',Icons.account_balance_wallet_outlined,BmsDesign.primary,()=>_open(c,const TreasuryScreen())),
+      _tile(c,'الكتالوج',Icons.inventory_2_outlined,BmsDesign.primaryOf(context),()=>_open(c,const CatalogScreen())),
+      _tile(c,'الخزينة ورأس المال',Icons.account_balance_wallet_outlined,BmsDesign.primaryOf(context),()=>_open(c,const TreasuryScreen())),
       _tile(c,'المذكرات العامة',Icons.note_alt_outlined,const Color(0xFFA855F7),()=>_open(c,const MemosScreen())),
       const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Divider()),
       _tile(c,'الإعدادات',Icons.settings_outlined,const Color(0xFF64748B),()=>_open(c,const SettingsScreen())),

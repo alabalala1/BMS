@@ -126,11 +126,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     context.watch<ProjectExpensesProvider>();
     final hasAlerts = _overdue.isNotEmpty || _advances > 0;
     final unread = hasAlerts && _viewedAlerts != _alertSignature;
-    return Theme(data: BmsDesign.theme(theme.isDarkMode), child: Builder(builder: (c) => Scaffold(
+    return Theme(data: BmsDesign.theme(theme.isDarkMode, brand: BmsDesign.primaryOf(context)), child: Builder(builder: (c) => Scaffold(
       appBar: AppBar(
         leading: Padding(padding: const EdgeInsets.all(8), child: Container(
-          decoration: BoxDecoration(color: BmsDesign.primaryContainer, borderRadius: BorderRadius.circular(14)),
-          child: const Icon(Icons.view_in_ar_rounded, color: BmsDesign.primary, size: 24))),
+          decoration: BoxDecoration(color: BmsDesign.tintOf(context), borderRadius: BorderRadius.circular(14)),
+          child: Icon(Icons.view_in_ar_rounded, color: BmsDesign.primaryOf(context), size: 24))),
         titleSpacing: 4,
         title: const Text('My BMS', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         actions: [
@@ -162,8 +162,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final now = DateTime.now();
     final date = '${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}';
     return Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
-      gradient: const LinearGradient(colors: [BmsDesign.primary, Color(0xFF0F766E)], begin: Alignment.topRight, end: Alignment.bottomLeft),
-      borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: BmsDesign.primary.withValues(alpha: .18), blurRadius: 20, offset: const Offset(0, 8))]),
+      gradient: LinearGradient(colors: [BmsDesign.primaryOf(context), BmsDesign.deepOf(context)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+      borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: BmsDesign.primaryOf(context).withValues(alpha: .18), blurRadius: 20, offset: const Offset(0, 8))]),
       child: Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('مرحباً، مدير النظام', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
         const SizedBox(height: 10), Row(children: [const Icon(Icons.calendar_today_outlined, color: Colors.white70, size: 14), const SizedBox(width: 6),
@@ -193,7 +193,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
       childAspectRatio: ((constraints.maxWidth - 12) / 2) / (156 + (MediaQuery.textScalerOf(c).scale(12) - 12) * 6),
       children: [
-        _kpi(c, 'treasury', 'رصيد الخزينة ($_displayCurrency)', context.read<TreasuryProvider>().currentBalance, Icons.account_balance_wallet_outlined, BmsDesign.primary),
+        _kpi(c, 'treasury', 'رصيد الخزينة ($_displayCurrency)', context.read<TreasuryProvider>().currentBalance, Icons.account_balance_wallet_outlined, BmsDesign.primaryOf(context)),
         _kpi(c, 'invoices', 'إجمالي الفواتير ($_displayCurrency)', total, Icons.receipt_long_outlined, const Color(0xFF0EA5E9)),
         _kpi(c, 'costs', 'التكاليف والمصروفات', costs, Icons.trending_down_rounded, _rose),
         _kpi(c, 'profit', 'صافي الربح المتوقع', total - costs, Icons.monetization_on_outlined, const Color(0xFFA855F7), primaryFigure: true),
@@ -206,12 +206,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Container(width: 32, height: 32, decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: color, size: 20)),
       const SizedBox(height: 6), Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Theme.of(c).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
       const SizedBox(height: 6), Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, child: Text(_figure(amount), textDirection: TextDirection.ltr,
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: primaryFigure ? BmsDesign.primary : Theme.of(c).colorScheme.onSurface)))),
+        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: primaryFigure ? BmsDesign.primaryOf(context) : Theme.of(c).colorScheme.onSurface)))),
     ]));
 
   Widget _section(String label, {VoidCallback? onAll}) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Row(children: [
     Expanded(child: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-    if (onAll != null) TextButton(onPressed: onAll, child: const Text('عرض الكل', style: TextStyle(fontSize: 12, color: BmsDesign.primary))),
+    if (onAll != null) TextButton(onPressed: onAll, child: Text('عرض الكل', style: TextStyle(fontSize: 12, color: BmsDesign.primaryOf(context)))),
   ]));
 
   Widget _alerts(BuildContext c, {VoidCallback? beforeTap}) => Column(children: [
@@ -249,7 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: _border(c))), clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: () => _open(ProjectWorkspaceScreen(projectId: p.id, projectName: p.name, clientName: name)), child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)), const SizedBox(height: 6), Text('العميل: $name', style: TextStyle(fontSize: 11, color: Theme.of(c).colorScheme.onSurfaceVariant))])),
-          const SizedBox(width: 10), Flexible(child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: BmsDesign.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)), child: Text(status, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: BmsDesign.primary)))),
+          const SizedBox(width: 10), Flexible(child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: BmsDesign.primaryOf(context).withValues(alpha: .10), borderRadius: BorderRadius.circular(20)), child: Text(status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: BmsDesign.primaryOf(context))))),
         ])))));
     }).toList());
   }
@@ -260,7 +260,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Column(children: clients.map((client) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Material(
       color: Theme.of(c).colorScheme.surface, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: _border(c))), clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: () => _open(ClientDetailsScreen(client: client)), child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
-        Container(width: 36, height: 36, decoration: BoxDecoration(color: BmsDesign.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.business_outlined, color: BmsDesign.primary, size: 20)),
+        Container(width: 36, height: 36, decoration: BoxDecoration(color: BmsDesign.primaryOf(context).withValues(alpha: .10), borderRadius: BorderRadius.circular(12)), child: Icon(Icons.business_outlined, color: BmsDesign.primaryOf(context), size: 20)),
         const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(client.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
           if ((client.company ?? '').isNotEmpty) Text(client.company!, style: const TextStyle(fontSize: 10, color: Colors.grey))])),
         const Icon(Icons.chevron_left_rounded, size: 20, color: Colors.grey),

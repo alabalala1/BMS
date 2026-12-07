@@ -154,8 +154,8 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
           TextButton.icon(onPressed: _chooseTab, icon: const Icon(Icons.grid_view_rounded,size:18), label: const Text('الكل')),
           Expanded(child: TabBar(controller: _tabController, isScrollable: true, tabAlignment: TabAlignment.start,
             dividerHeight: 0, indicatorSize: TabBarIndicatorSize.tab,
-            indicator: BoxDecoration(color: BmsDesign.primaryContainer,borderRadius: BorderRadius.circular(12)),
-            labelColor: BmsDesign.primary, unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            indicator: BoxDecoration(color: BmsDesign.tintOf(context),borderRadius: BorderRadius.circular(12)),
+            labelColor: BmsDesign.primaryOf(context), unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
             labelStyle: const TextStyle(fontFamily:'Cairo',fontSize:12,fontWeight:FontWeight.w800),
             tabs: _tabs.map((t)=>Tab(text:t)).toList())),
         ]),
@@ -169,7 +169,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
         ])),
       ])),
       floatingActionButton:_contextAction(),
-      bottomNavigationBar:BottomNavigationBar(currentIndex:1,type:BottomNavigationBarType.fixed,selectedItemColor:BmsDesign.primary,
+      bottomNavigationBar:BottomNavigationBar(currentIndex:1,type:BottomNavigationBarType.fixed,selectedItemColor:BmsDesign.primaryOf(context),
         selectedLabelStyle:const TextStyle(fontFamily:'Cairo',fontSize:10),unselectedLabelStyle:const TextStyle(fontFamily:'Cairo',fontSize:10),
         items:bmsNavigationItems,onTap:(index){bmsNavigationIndex.value=index;Navigator.popUntil(context,(route)=>route.isFirst);}),
     );
@@ -179,7 +179,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
     final projects=context.watch<ProjectsProvider>().projects.where((p)=>p.id==widget.projectId);
     final project=projects.isEmpty?null:projects.first;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('PRJ-${widget.projectId.length>6?widget.projectId.substring(0,6).toUpperCase():widget.projectId} • ${widget.clientName}',style:const TextStyle(fontSize:10,color:BmsDesign.primary),maxLines:1,overflow:TextOverflow.ellipsis),
+      Text('PRJ-${widget.projectId.length>6?widget.projectId.substring(0,6).toUpperCase():widget.projectId} • ${widget.clientName}',style:TextStyle(fontSize:10,color:BmsDesign.primaryOf(context)),maxLines:1,overflow:TextOverflow.ellipsis),
       Row(children:[Expanded(child:Text(project?.name??widget.projectName,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800),maxLines:1,overflow:TextOverflow.ellipsis)),
         if(project!=null) PopupMenuButton<String>(tooltip:'حالة المشروع',onSelected:(value)=>context.read<ProjectsProvider>().updateProjectStatus(widget.projectId,value),
           itemBuilder:(_)=>const [PopupMenuItem(value:'lead',child:Text('بانتظار الموافقة')),PopupMenuItem(value:'won',child:Text('معتمد')),PopupMenuItem(value:'in_progress',child:Text('قيد التنفيذ')),PopupMenuItem(value:'completed',child:Text('مكتمل')),PopupMenuItem(value:'cancelled',child:Text('ملغي'))],
@@ -204,7 +204,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
       BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('نسبة الإنجاز',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:12),
         Text(_taskCount==0&&project.status!='completed'?'أضف مهاماً لقياس الإنجاز':'${(progress*100).toStringAsFixed(0)}% • $_taskDone / $_taskCount مهام'),
-        const SizedBox(height:12),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:progress,minHeight:8,color:BmsDesign.primary)),
+        const SizedBox(height:12),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:progress,minHeight:8,color:BmsDesign.primaryOf(context))),
       ])),
       LayoutBuilder(builder:(context,cs)=>Wrap(spacing:10,runSpacing:10,children:[
         _overviewMetric('الميزانية المعتمدة',project.budget==null?'غير محددة':'${project.budget!.toStringAsFixed(2)} $currency',cs.maxWidth),
@@ -230,10 +230,10 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
     ]);
   }
   Widget _overviewMetric(String title,String value,double width)=>SizedBox(width:(width-10)/2,child:BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text(title,style:const TextStyle(fontSize:11)),const SizedBox(height:10),Text(value,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800,color:BmsDesign.primary)),
+    Text(title,style:const TextStyle(fontSize:11)),const SizedBox(height:10),Text(value,style:TextStyle(fontSize:15,fontWeight:FontWeight.w800,color:BmsDesign.primaryOf(context))),
   ])));
   Widget _buildReportsTab()=>Column(children:[
-    Padding(padding:const EdgeInsets.all(16),child:_buildStatCard('تقرير المشروع',widget.projectName,BmsDesign.primary)),
+    Padding(padding:const EdgeInsets.all(16),child:_buildStatCard('تقرير المشروع',widget.projectName,BmsDesign.primaryOf(context))),
     FilledButton.icon(onPressed:() async {
       final p=context.read<ProjectsProvider>().projects.firstWhere((p)=>p.id==widget.projectId);
       final invoices=context.read<InvoicesProvider>().invoices.where((i)=>i.projectId==widget.projectId);
@@ -317,8 +317,8 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                                 color: f.fundType == 'capital'
                                     ? (Theme.of(context).brightness ==
                                             Brightness.dark
-                                        ? BmsDesign.primary
-                                        : BmsDesign.primaryContainer)
+                                        ? BmsDesign.primaryOf(context)
+                                        : BmsDesign.tintOf(context))
                                     : (Theme.of(context).brightness ==
                                             Brightness.dark
                                         ? Colors.orange.shade900
@@ -330,7 +330,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                                     ? Icons.account_balance
                                     : Icons.monetization_on,
                                 color: f.fundType == 'capital'
-                                    ? BmsDesign.primary
+                                    ? BmsDesign.primaryOf(context)
                                     : Colors.orange,
                               ),
                             ),
@@ -367,7 +367,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
                   icon: const Icon(Icons.add),
                   label: const Text('إضافة تمويل'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: BmsDesign.primary,
+                    backgroundColor: BmsDesign.primaryOf(context),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
@@ -895,7 +895,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
     return ListView(padding:const EdgeInsets.fromLTRB(16,16,16,90),children:[
       if(quotes.isEmpty)_buildEmptyState(icon:Icons.request_quote_outlined,title:'لا توجد عروض أسعار',subtitle:'أنشئ عرضاً لهذا المشروع'),
       ...quotes.map((q)=>BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[Expanded(child:Text('QUO-${q.id.length>6?q.id.substring(0,6).toUpperCase():q.id}',textDirection:TextDirection.ltr,style:const TextStyle(fontWeight:FontWeight.w800,color:BmsDesign.primary))),BmsBadge(q.status=='approved'?'معتمد':q.status=='sent'?'بانتظار العميل':'مسودة')]),
+        Row(children:[Expanded(child:Text('QUO-${q.id.length>6?q.id.substring(0,6).toUpperCase():q.id}',textDirection:TextDirection.ltr,style:TextStyle(fontWeight:FontWeight.w800,color:BmsDesign.primaryOf(context)))),BmsBadge(q.status=='approved'?'معتمد':q.status=='sent'?'بانتظار العميل':'مسودة')]),
         const SizedBox(height:12),Text('${q.calculatedTotal.toStringAsFixed(2)} ${q.currency.isEmpty?currency:q.currency}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:18)),
         const SizedBox(height:12),Wrap(spacing:8,runSpacing:8,children:[
           OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>QuotationDetailsScreen(quotation:q,initialPreview:true))),icon:const Icon(Icons.description_outlined,size:18),label:const Text('معاينة المستند')),
@@ -911,8 +911,8 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
       if(invoices.isEmpty)_buildEmptyState(icon:Icons.receipt_long_outlined,title:'لا توجد فواتير',subtitle:'أنشئ فاتورة لهذا المشروع'),
       ...invoices.map((i){final code=i.currency.isEmpty?currency:i.currency;final remaining=(i.totalAmount-i.paidAmount).clamp(0,double.infinity);
         return BmsCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Row(children:[Expanded(child:Text('INV-${i.id.length>6?i.id.substring(0,6).toUpperCase():i.id}',textDirection:TextDirection.ltr,style:const TextStyle(color:BmsDesign.primary,fontWeight:FontWeight.w800))),BmsBadge(remaining<=.005?'مدفوعة':i.paidAmount>0?'جزئية':'غير مدفوعة',color:remaining<=.005?BmsDesign.primary:const Color(0xFFF59E0B))]),
-          bmsAmountRow('إجمالي الفاتورة','${i.totalAmount.toStringAsFixed(2)} $code'),bmsAmountRow('المدفوع','${i.paidAmount.toStringAsFixed(2)} $code',color:BmsDesign.primary),
+          Row(children:[Expanded(child:Text('INV-${i.id.length>6?i.id.substring(0,6).toUpperCase():i.id}',textDirection:TextDirection.ltr,style:TextStyle(color:BmsDesign.primaryOf(context),fontWeight:FontWeight.w800))),BmsBadge(remaining<=.005?'مدفوعة':i.paidAmount>0?'جزئية':'غير مدفوعة',color:remaining<=.005?BmsDesign.primaryOf(context):const Color(0xFFF59E0B))]),
+          bmsAmountRow('إجمالي الفاتورة','${i.totalAmount.toStringAsFixed(2)} $code'),bmsAmountRow('المدفوع','${i.paidAmount.toStringAsFixed(2)} $code',color:BmsDesign.primaryOf(context)),
           bmsAmountRow('المتبقي للتحصيل','${remaining.toStringAsFixed(2)} $code',color:const Color(0xFFF43F5E)),
           ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('البنود',style:TextStyle(fontSize:12)),children:[
             FutureBuilder(future:context.read<InvoicesProvider>().getInvoiceItems(i.id),builder:(context,snapshot){
@@ -1128,7 +1128,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('المنصرم: $elapsedDays يوم', style: TextStyle(fontWeight: FontWeight.bold, color: BmsDesign.primary)),
+            Text('المنصرم: $elapsedDays يوم', style: TextStyle(fontWeight: FontWeight.bold, color: BmsDesign.primaryOf(context))),
             Text('المتبقي: $remainingDays يوم', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange.shade700)),
           ],
         ),
@@ -1138,7 +1138,7 @@ class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen>
           child: LinearProgressIndicator(
             value: progress,
             backgroundColor: Colors.orange.shade100,
-            color: BmsDesign.primary,
+            color: BmsDesign.primaryOf(context),
             minHeight: 12,
           ),
         ),
@@ -1432,7 +1432,7 @@ class _TimelineFormState extends State<_TimelineForm> {
             icon: const Icon(Icons.save),
             label: const Text('حفظ الجدول الزمني'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: BmsDesign.primary,
+              backgroundColor: BmsDesign.primaryOf(context),
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

@@ -90,7 +90,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
       appBar: AppBar(title: Text(widget.cloneAsNew ? 'نسخ عرض سعر' : _edit ? 'تعديل عرض سعر' : 'إنشاء عرض سعر'), actions: [Padding(padding: const EdgeInsets.all(12), child: BmsBadge('خطوة ${_step+1} من 3'))]),
       body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? Center(child: TextButton(onPressed: _load, child: Text(_error!))) : Column(children: [
         Padding(padding: const EdgeInsets.all(16), child: Row(children: List.generate(3, (i) => Expanded(child: InkWell(onTap: _saving ? null : () { if (i <= _step) setState(() => _step = i); }, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          CircleAvatar(radius: 14, backgroundColor: i <= _step ? BmsDesign.primary : Theme.of(context).colorScheme.surfaceContainerHighest,
+          CircleAvatar(radius: 14, backgroundColor: i <= _step ? BmsDesign.primaryOf(context) : Theme.of(context).colorScheme.surfaceContainerHighest,
             child: i < _step ? const Icon(Icons.check, color: Colors.white, size: 16) : Text('${i+1}', style: TextStyle(color: i == _step ? Colors.white : null, fontSize: 12))),
           const SizedBox(width: 6), Flexible(child: Text(['البيانات','البنود','التفاصيل'][i], style: const TextStyle(fontSize: 12))),
         ])))))),
@@ -122,7 +122,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
               TextField(controller: _discount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'الخصم الإضافي', suffixText: _currency)),
               const SizedBox(height: 16), TextField(controller: _notes, maxLines: 4, decoration: const InputDecoration(labelText: 'شروط وملاحظات العرض')),
             ])),
-            BmsCard(child: Column(children: [bmsAmountRow('المجموع', '${_subtotal.toStringAsFixed(2)} $_currency'), bmsAmountRow('الخصم', '${_discountAmount.toStringAsFixed(2)} $_currency', color: const Color(0xFFF43F5E)), const Divider(), bmsAmountRow('الإجمالي النهائي', '${_total.toStringAsFixed(2)} $_currency', color: BmsDesign.primary)])),
+            BmsCard(child: Column(children: [bmsAmountRow('المجموع', '${_subtotal.toStringAsFixed(2)} $_currency'), bmsAmountRow('الخصم', '${_discountAmount.toStringAsFixed(2)} $_currency', color: const Color(0xFFF43F5E)), const Divider(), bmsAmountRow('الإجمالي النهائي', '${_total.toStringAsFixed(2)} $_currency', color: BmsDesign.primaryOf(context))])),
           ],
         ])),
       ]),
